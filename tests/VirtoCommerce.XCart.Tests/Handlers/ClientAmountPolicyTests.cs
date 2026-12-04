@@ -119,6 +119,43 @@ namespace VirtoCommerce.XCart.Tests.Handlers
         }
 
         [Fact]
+        public async Task Recalculate_SeveralPayments_AmountsAddUpToCartTotal()
+        {
+            var cartAggregate = GetCartAggregate(ClientAmountPolicy.Ignore);
+            cartAggregate.Cart.Payments.Add(new Payment { Id = "first", PaymentGatewayCode = PaymentCode, Amount = 1m });
+            cartAggregate.Cart.Payments.Add(new Payment { Id = "second", PaymentGatewayCode = PaymentCode, Amount = 0m });
+
+            await cartAggregate.RecalculateAsync();
+
+            cartAggregate.Cart.Payments.Sum(x => x.Amount).Should().Be(cartAggregate.Cart.Total);
+            cartAggregate.Cart.Payments.Should().OnlyContain(x => x.Amount >= 0);
+        }
+
+        [Fact]
+        public async Task Recalculate_PaymentAboveCartTotal_IsReducedToTheTotal()
+        {
+            var cartAggregate = GetCartAggregate(ClientAmountPolicy.Ignore);
+            cartAggregate.Cart.Payments.Add(new Payment { Id = "first", PaymentGatewayCode = PaymentCode, Amount = 1_000_000m });
+            cartAggregate.Cart.Payments.Add(new Payment { Id = "second", PaymentGatewayCode = PaymentCode, Amount = 0m });
+
+            await cartAggregate.RecalculateAsync();
+
+            cartAggregate.Cart.Payments.First().Amount.Should().Be(cartAggregate.Cart.Total);
+            cartAggregate.Cart.Payments.Last().Amount.Should().Be(0m);
+        }
+
+        [Fact]
+        public async Task Recalculate_Accept_PaymentAmountsAreKept()
+        {
+            var cartAggregate = GetCartAggregate(ClientAmountPolicy.Accept);
+            cartAggregate.Cart.Payments.Add(new Payment { Id = "first", PaymentGatewayCode = PaymentCode, Amount = 1m });
+
+            await cartAggregate.RecalculateAsync();
+
+            cartAggregate.Cart.Payments.Single().Amount.Should().Be(1m);
+        }
+
+        [Fact]
         public async Task Shipment_Ignore_NoMethodCode_ClientPriceIsDropped()
         {
             var cartAggregate = GetCartAggregate(ClientAmountPolicy.Ignore);

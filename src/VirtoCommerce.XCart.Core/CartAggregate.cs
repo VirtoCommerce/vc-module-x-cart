@@ -201,7 +201,7 @@ namespace VirtoCommerce.XCart.Core
         /// </summary>
         public ClientAmountPolicy ClientAmountPolicy { get; set; } = ClientAmountPolicy.Ignore;
 
-        public bool HasServerOwnedAmounts => ClientAmountPolicy != ClientAmountPolicy.Accept;
+        protected virtual bool HasServerOwnedAmounts => ClientAmountPolicy != ClientAmountPolicy.Accept;
 
         /// <summary>
         /// Per-ruleSet validation results cache. Populated by <see cref="ValidateAsync(string)"/>.
@@ -371,7 +371,7 @@ namespace VirtoCommerce.XCart.Core
 
             if (newCartItem.Quantity <= 0)
             {
-                OperationValidationErrors.Add(CartErrorDescriber.ProductMinQuantityError(entity, newCartItem.Quantity, 1));
+                OperationValidationErrors.Add(CartErrorDescriber.ProductMinQuantityError(entity, newCartItem.Quantity, ModuleConstants.LineItemMinQuantity));
                 return false;
             }
 
@@ -1009,14 +1009,26 @@ namespace VirtoCommerce.XCart.Core
         }
 
         /// <summary>
-        /// The amount of a single payment is the cart total; it becomes the sum of the order payment.
+        /// Payment amounts become the sums of the order payments, so together they equal the cart total:
+        /// each payment keeps its amount within what is left, and the last one covers the remainder.
         /// </summary>
         protected virtual void UpdatePaymentAmount()
         {
-            if (HasServerOwnedAmounts && Cart.Payments?.Count == 1)
+            if (!HasServerOwnedAmounts || Cart.Payments.IsNullOrEmpty())
             {
-                Cart.Payments.First().Amount = Cart.Total;
+                return;
             }
+
+            var remainder = Cart.Total;
+            var lastPayment = Cart.Payments.Last();
+
+            foreach (var payment in Cart.Payments.Where(x => x != lastPayment))
+            {
+                payment.Amount = Math.Clamp(payment.Amount, 0, Math.Max(remainder, 0));
+                remainder -= payment.Amount;
+            }
+
+            lastPayment.Amount = Math.Max(remainder, 0);
         }
 
         public virtual Task<CartAggregate> AddOrUpdateCartAddressByTypeAsync(CartModule.Core.Model.Address address)

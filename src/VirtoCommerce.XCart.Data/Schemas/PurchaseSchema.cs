@@ -428,6 +428,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                               .ResolveSynchronizedAsync(CartPrefix, "userId", _distributedLock, async context =>
                                               {
                                                   var cartCommand = context.GetCartCommand<ChangeCartItemsSelectedCommand>();
+                                                  await context.EnsureRequestSizeAsync(cartCommand?.LineItemIds?.Count, XCartSettings.MaxItemsPerRequest);
                                                   cartCommand.SelectedForCheckout = true;
 
                                                   await CheckAuthByCartCommandAsync(context, cartCommand);
@@ -445,6 +446,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                                 .ResolveSynchronizedAsync(CartPrefix, "userId", _distributedLock, async context =>
                                                 {
                                                     var cartCommand = context.GetCartCommand<ChangeCartItemsSelectedCommand>();
+                                                    await context.EnsureRequestSizeAsync(cartCommand?.LineItemIds?.Count, XCartSettings.MaxItemsPerRequest);
 
                                                     await CheckAuthByCartCommandAsync(context, cartCommand);
 
@@ -531,6 +533,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                                   .ResolveSynchronizedAsync(CartPrefix, "userId", _distributedLock, async context =>
                                                   {
                                                       var cartCommand = context.GetCartCommand<RemoveCartItemsCommand>();
+                                                      await context.EnsureRequestSizeAsync(cartCommand?.LineItemIds?.Length, XCartSettings.MaxItemsPerRequest);
 
                                                       await CheckAuthByCartCommandAsync(context, cartCommand);
 
@@ -1491,6 +1494,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                      .ResolveAsync(async context =>
                                      {
                                          var command = context.GetArgument<AddWishlistItemsCommand>(SchemaConstants.CommandName);
+                                         await context.EnsureRequestSizeAsync(command?.ListItems?.Count, XCartSettings.MaxItemsPerRequest);
                                          await AuthorizeByListIdAsync(context, command);
                                          var cartAggregate = await context.GetMediator().Send(command);
                                          context.SetExpandedObjectGraph(cartAggregate.Cart);
@@ -1523,6 +1527,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                          {
                              var commandType = GenericTypeHelper.GetActualType<RemoveWishlistItemsCommand>();
                              var command = (RemoveWishlistItemsCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
+                             await context.EnsureRequestSizeAsync(command?.LineItemIds?.Count, XCartSettings.MaxItemsPerRequest);
                              await AuthorizeByListIdAsync(context, command);
                              var cartAggregate = await context.GetMediator().Send(command);
                              context.SetExpandedObjectGraph(cartAggregate);

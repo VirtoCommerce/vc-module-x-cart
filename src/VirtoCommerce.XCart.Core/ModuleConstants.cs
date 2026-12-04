@@ -12,6 +12,11 @@ namespace VirtoCommerce.XCart.Core
 
         public const int LineItemQualityLimit = 999999;
 
+        /// <summary>
+        /// The smallest quantity a line item or a configuration section item may have.
+        /// </summary>
+        public const int LineItemMinQuantity = 1;
+
         public static class ValidationRuleSets
         {
             public const string Default = "default";

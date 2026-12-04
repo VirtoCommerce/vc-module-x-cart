@@ -170,9 +170,9 @@ namespace VirtoCommerce.XCart.Tests.Authorization
             var ownCart = GetValidCartAggregate();
             ownCart.Cart.CustomerId = CallerId;
 
-            var result = await PricesSumAsync(ownCart);
+            var act = () => PricesSumAsync(ownCart);
 
-            result.Should().NotBeNull();
+            await act.Should().NotThrowAsync();
         }
 
         [Fact]
@@ -212,7 +212,7 @@ namespace VirtoCommerce.XCart.Tests.Authorization
         {
             var cart = GetValidCartAggregate();
             var repository = new Mock<ICartAggregateRepository>();
-            repository.Setup(x => x.GetCartByIdAsync("CART-ID", It.IsAny<string>())).ReturnsAsync(cart);
+            repository.Setup(x => x.GetCartByIdAsync("CART-ID", It.IsAny<IList<string>>(), It.IsAny<string>())).ReturnsAsync(cart);
 
             await new RemoveCartCommandHandler(repository.Object).Handle(new RemoveCartCommand { CartId = "CART-ID" }, CancellationToken.None);
 
@@ -330,12 +330,12 @@ namespace VirtoCommerce.XCart.Tests.Authorization
             return userManager.Object;
         }
 
-        private static async Task<ExpPricesSum> PricesSumAsync(CartAggregate cart)
+        private static async Task PricesSumAsync(CartAggregate cart)
         {
-            var mediator = new Mock<IMediator>();
-            mediator
-                .Setup(x => x.Send(It.IsAny<GetPricesSumQuery>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new ExpPricesSum { CartAggregate = cart });
+            var cartService = new Mock<IShoppingCartService>();
+            cartService
+                .Setup(x => x.GetAsync(It.IsAny<IList<string>>(), It.IsAny<string>(), It.IsAny<bool>()))
+                .ReturnsAsync([cart.Cart]);
 
             var handler = new CanAccessCartAuthorizationHandler(() => UserManager([]), Mock.Of<IShoppingCartService>(), CartSharingScopeFixtures.SharingService());
             var authorizationService = new Mock<IAuthorizationService>();
@@ -353,16 +353,16 @@ namespace VirtoCommerce.XCart.Tests.Authorization
             var context = new Mock<IResolveFieldContext<object>>();
             context.SetupGet(x => x.User).Returns(principal);
             context.SetupGet(x => x.UserContext).Returns(new GraphQLUserContext(principal));
-            context.SetupGet(x => x.RequestServices).Returns(new ServiceCollection().AddSingleton(mediator.Object).BuildServiceProvider());
+            context.SetupGet(x => x.RequestServices).Returns(new ServiceCollection().AddSingleton(cartService.Object).BuildServiceProvider());
 
             var builder = new TestablePricesSumQueryBuilder(authorizationService.Object);
 
-            return await builder.GetResponse(context.Object, new GetPricesSumQuery { CartId = cart.Cart.Id });
+            await builder.BeforeSend(context.Object, new GetPricesSumQuery { CartId = cart.Cart.Id });
         }
 
         private sealed class TestablePricesSumQueryBuilder(IAuthorizationService authorizationService) : GetPricesSumQueryBuilder(authorizationService)
         {
-            public Task<ExpPricesSum> GetResponse(IResolveFieldContext<object> context, GetPricesSumQuery request) => GetResponseAsync(context, request);
+            public Task BeforeSend(IResolveFieldContext<object> context, GetPricesSumQuery request) => BeforeMediatorSend(context, request);
         }
     }
 }

@@ -1,12 +1,11 @@
-namespace VirtoCommerce.XCart.Core.Models
-{
-    /// <summary>
-    /// Application settings of the module, bound from the "XCart" configuration section.
-    /// </summary>
-    public class XCartOptions
-    {
-        public const string SectionName = "XCart";
+namespace VirtoCommerce.XCart.Core.Models;
 
-        public ClientAmountPolicy ClientAmountPolicy { get; set; } = ClientAmountPolicy.Ignore;
-    }
+/// <summary>
+/// Application settings of the module, bound from the "XCart" configuration section.
+/// </summary>
+public class XCartOptions
+{
+    public const string SectionName = "XCart";
+
+    public ClientAmountPolicy ClientAmountPolicy { get; set; } = ClientAmountPolicy.Ignore;
 }

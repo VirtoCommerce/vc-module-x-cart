@@ -37,7 +37,7 @@ public class ChangeCartConfiguredLineItemCommandHandler : CartCommandHandler<Cha
 
         if (request.Quantity <= 0)
         {
-            throw new ValidationException([CartErrorDescriber.ProductMinQuantityError(lineItem, request.Quantity.Value, 1)]);
+            throw new ValidationException([CartErrorDescriber.ProductMinQuantityError(lineItem, request.Quantity.Value, ModuleConstants.LineItemMinQuantity)]);
         }
 
         var oldConfigurationItems = lineItem.ConfigurationItems?.ToList() ?? [];

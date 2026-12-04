@@ -34,7 +34,9 @@ public class GetProductConfigurationQuery : Query<ProductConfigurationQueryRespo
         yield return Argument<NonNullGraphType<StringGraphType>>(nameof(ConfigurableProductId));
 
         yield return Argument<NonNullGraphType<StringGraphType>>(nameof(StoreId), description: "Store Id");
-        yield return Argument<StringGraphType>(nameof(UserId), description: "Obsolete: ignored, the prices are those of the current user");
+        var userIdArgument = Argument<StringGraphType>(nameof(UserId), description: "User Id");
+        userIdArgument.DeprecationReason = "Ignored: the prices are always those of the current user.";
+        yield return userIdArgument;
         yield return Argument<StringGraphType>(nameof(CultureName), description: "Currency code (\"USD\")");
         yield return Argument<StringGraphType>(nameof(CurrencyCode), description: "Culture name (\"en-US\")");
     }

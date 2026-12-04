@@ -123,7 +123,7 @@ public class CartValidator : AbstractValidator<CartValidationContext>, ICartVali
             switch (section.Type)
             {
                 case ConfigurationSectionTypeProduct or ConfigurationSectionTypeVariation when configurationItem.Quantity <= 0:
-                    context.AddFailure(CartErrorDescriber.ProductMinQuantityError(lineItem, configurationItem.Quantity, 1));
+                    context.AddFailure(CartErrorDescriber.ProductMinQuantityError(lineItem, configurationItem.Quantity, ModuleConstants.LineItemMinQuantity));
                     break;
                 case ConfigurationSectionTypeProduct when section.Options.Count > 0 && section.Options.All(x => x.ProductId != configurationItem.ProductId):
                     context.AddFailure(CartErrorDescriber.ProductUnavailableForSectionError(nameof(LineItem), configurationItem.ProductId, section.Id));

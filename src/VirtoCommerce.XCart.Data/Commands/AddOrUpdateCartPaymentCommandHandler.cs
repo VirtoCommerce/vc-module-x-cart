@@ -55,9 +55,9 @@ namespace VirtoCommerce.XCart.Data.Commands
 
             if (policy == ClientAmountPolicy.Reject)
             {
-                ClientAmountPolicyExtensions.ThrowIfSpecified(input.Price, nameof(input.Price));
-                ClientAmountPolicyExtensions.ThrowIfSpecified(input.Amount, nameof(input.Amount));
-                ClientAmountPolicyExtensions.ThrowIfSpecified(input.Currency, nameof(input.Currency));
+                input.Price.ThrowIfSpecified(nameof(input.Price));
+                input.Amount.ThrowIfSpecified(nameof(input.Amount));
+                input.Currency.ThrowIfSpecified(nameof(input.Currency));
             }
 
             payment.Price = existingPayment?.Price ?? 0;

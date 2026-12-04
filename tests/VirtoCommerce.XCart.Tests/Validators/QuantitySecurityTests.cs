@@ -31,7 +31,8 @@ namespace VirtoCommerce.XCart.Tests.Validators
         [Theory]
         [InlineData(-5)]
         [InlineData(0)]
-        public async Task AddItem_IgnoringValidationErrors_NonPositiveQuantity_IsNotAdded(int quantity)
+        [InlineData(ModuleConstants.LineItemQualityLimit + 1)]
+        public async Task AddItem_IgnoringValidationErrors_QuantityOutOfBounds_IsNotAdded(int quantity)
         {
             var cartAggregate = GetValidCartAggregate();
             cartAggregate.Cart.Items = [];

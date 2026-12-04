@@ -19,6 +19,8 @@ namespace VirtoCommerce.XCart.Data.Commands
 {
     public class AddCartItemsBulkCommandHandler : IRequestHandler<AddCartItemsBulkCommand, BulkCartResult>
     {
+        private const int MinSearchPageSize = 20;
+
         private readonly IProductIndexedSearchService _productIndexedSearchService;
         private readonly IStoreService _storeService;
         private readonly IMediator _mediator;
@@ -125,7 +127,7 @@ namespace VirtoCommerce.XCart.Data.Commands
             indexedSearchCriteria.Terms = [new TermFilter { FieldName = "code", Values = productSkus }.ToString()];
             indexedSearchCriteria.SearchInVariations = true;
             indexedSearchCriteria.ResponseGroup = nameof(ItemResponseGroup.ItemInfo);
-            indexedSearchCriteria.Take = Math.Max(20, productSkus.Count);
+            indexedSearchCriteria.Take = Math.Max(MinSearchPageSize, productSkus.Count);
 
             do
             {
