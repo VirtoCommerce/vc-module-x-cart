@@ -41,6 +41,10 @@ namespace VirtoCommerce.XCart.Core
         {
             public static class General
             {
+                public const int DefaultMaxItemsPerRequest = 1000;
+                public const int DefaultMaxListsPerRequest = 100;
+                public const int DefaultMaxSearchPageSize = 100;
+
                 public static SettingDescriptor IsSelectedForCheckout { get; } = new SettingDescriptor
                 {
                     Name = "XPurchase.IsSelectedForCheckout",
@@ -55,7 +59,7 @@ namespace VirtoCommerce.XCart.Core
                     Name = "XCart.Limits.MaxItemsPerRequest",
                     ValueType = SettingValueType.PositiveInteger,
                     GroupName = "Cart|Limits",
-                    DefaultValue = 1000,
+                    DefaultValue = DefaultMaxItemsPerRequest,
                 };
 
                 public static SettingDescriptor MaxListsPerRequest { get; } = new SettingDescriptor
@@ -63,7 +67,7 @@ namespace VirtoCommerce.XCart.Core
                     Name = "XCart.Limits.MaxListsPerRequest",
                     ValueType = SettingValueType.PositiveInteger,
                     GroupName = "Cart|Limits",
-                    DefaultValue = 100,
+                    DefaultValue = DefaultMaxListsPerRequest,
                 };
 
                 public static SettingDescriptor MaxSearchPageSize { get; } = new SettingDescriptor
@@ -71,7 +75,7 @@ namespace VirtoCommerce.XCart.Core
                     Name = "XCart.Limits.MaxSearchPageSize",
                     ValueType = SettingValueType.PositiveInteger,
                     GroupName = "Cart|Limits",
-                    DefaultValue = 100,
+                    DefaultValue = DefaultMaxSearchPageSize,
                 };
 
                 public static IEnumerable<SettingDescriptor> AllSettings

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using GraphQL;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,11 @@ namespace VirtoCommerce.XCart.Data.Extensions;
 public static class RequestLimitExtensions
 {
     public const string RequestTooLargeErrorCode = "REQUEST_TOO_LARGE";
+
+    public static Task EnsureRequestSizeAsync<T>(this IResolveFieldContext context, ICollection<T> entries, SettingDescriptor limitSetting)
+    {
+        return context.EnsureRequestSizeAsync(entries?.Count, limitSetting);
+    }
 
     public static async Task EnsureRequestSizeAsync(this IResolveFieldContext context, int? count, SettingDescriptor limitSetting)
     {

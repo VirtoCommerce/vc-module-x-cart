@@ -362,6 +362,23 @@ namespace VirtoCommerce.XCart.Core
         }
 
         /// <summary>
+        /// Validates the new item and records the errors. With <see cref="NewCartItem.IgnoreValidationErrors"/> the item
+        /// is still accepted, unless its quantity is out of bounds.
+        /// </summary>
+        private async Task<bool> IsNewItemAcceptedAsync(NewCartItem newCartItem)
+        {
+            var validationErrors = await _cartValidatorRegistry.ValidateAsync(newCartItem, options => options.IncludeRuleSets(ValidationRuleSet));
+            if (validationErrors.Count == 0)
+            {
+                return true;
+            }
+
+            OperationValidationErrors.AddRange(validationErrors);
+
+            return newCartItem.IgnoreValidationErrors && IsNewItemQuantityAllowed(newCartItem, newCartItem.CartProduct?.Product);
+        }
+
+        /// <summary>
         /// The quantity bounds hold on every add, even when other validation errors are ignored (wishlists, moves):
         /// a line with a non-positive or excessive quantity is never stored.
         /// </summary>
@@ -406,18 +423,7 @@ namespace VirtoCommerce.XCart.Core
 
             EnsureCartExists();
 
-            var validationErrors = await _cartValidatorRegistry.ValidateAsync(newCartItem, options => options.IncludeRuleSets(ValidationRuleSet));
-            if (validationErrors.Count > 0)
-            {
-                OperationValidationErrors.AddRange(validationErrors);
-
-                if (!newCartItem.IgnoreValidationErrors || !IsNewItemQuantityAllowed(newCartItem, newCartItem.CartProduct?.Product))
-                {
-                    return null;
-                }
-            }
-
-            if (newCartItem.CartProduct == null)
+            if (!await IsNewItemAcceptedAsync(newCartItem) || newCartItem.CartProduct == null)
             {
                 return null;
             }

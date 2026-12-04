@@ -168,35 +168,30 @@ namespace VirtoCommerce.XCart.Data.Authorization
                 return false;
             }
 
-            var result = true;
-            if (context.Cart != null)
+            if (context.Cart == null)
             {
-                if (!context.Cart.SharingSettings.IsNullOrEmpty())
-                {
-                    return CheckSharedWishlistUserContext(context);
-                }
-                else if (context.Cart.Type == CartType.SavedForLater)
-                {
-                    result = context.Cart.IsOwnedBy(context.CurrentUserId)
-                        || (context.Cart.OrganizationId != null && context.Cart.OrganizationId.EqualsIgnoreCase(context.CurrentOrganizationId));
-                }
-                else
-                {
-                    // Ignoring case, like the guards above: ids are strings holding GUIDs, and the owner check
-                    // that admits a casing must not be followed by one that rejects it - that locks the owner
-                    // out of their own list.
-                    if (context.Cart.OrganizationId != null)
-                    {
-                        result = context.Cart.OrganizationId.EqualsIgnoreCase(context.CurrentOrganizationId);
-                    }
-                    else
-                    {
-                        result = context.Cart.IsOwnedBy(context.CurrentUserId);
-                    }
-                }
+                return true;
             }
 
-            return result;
+            return context.Cart.SharingSettings.IsNullOrEmpty()
+                ? CheckUnsharedListUserContext(context)
+                : CheckSharedWishlistUserContext(context);
+        }
+
+        private static bool CheckUnsharedListUserContext(WishlistUserContext context)
+        {
+            if (context.Cart.Type == CartType.SavedForLater)
+            {
+                return context.Cart.IsOwnedBy(context.CurrentUserId)
+                    || (context.Cart.OrganizationId != null && context.Cart.OrganizationId.EqualsIgnoreCase(context.CurrentOrganizationId));
+            }
+
+            // Ignoring case, like the guards above: ids are strings holding GUIDs, and the owner check
+            // that admits a casing must not be followed by one that rejects it - that locks the owner
+            // out of their own list.
+            return context.Cart.OrganizationId != null
+                ? context.Cart.OrganizationId.EqualsIgnoreCase(context.CurrentOrganizationId)
+                : context.Cart.IsOwnedBy(context.CurrentUserId);
         }
 
         protected virtual bool CheckSharedWishlistUserContext(WishlistUserContext context)

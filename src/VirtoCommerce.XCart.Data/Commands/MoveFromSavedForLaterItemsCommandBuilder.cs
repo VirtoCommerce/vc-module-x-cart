@@ -43,7 +43,7 @@ public class MoveFromSavedForLaterItemsCommandBuilder(IAuthorizationService auth
     protected override async Task BeforeMediatorSend(IResolveFieldContext<object> context, MoveFromSavedForLaterItemsCommand request)
     {
         await base.BeforeMediatorSend(context, request);
-        await context.EnsureRequestSizeAsync(request.LineItemIds?.Length, XCartSettings.MaxItemsPerRequest);
+        await context.EnsureRequestSizeAsync(request.LineItemIds, XCartSettings.MaxItemsPerRequest);
 
         if (!context.IsAuthenticated())
         {

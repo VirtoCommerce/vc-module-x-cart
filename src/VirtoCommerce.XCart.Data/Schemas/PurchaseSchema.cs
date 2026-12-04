@@ -119,7 +119,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                .ResolveSynchronizedAsync(CartPrefix, "userId", _distributedLock, async context =>
                                {
                                    var cartCommand = context.GetCartCommand<UpdateCartQuantityCommand>();
-                                   await context.EnsureRequestSizeAsync(cartCommand?.Items?.Count, XCartSettings.MaxItemsPerRequest);
+                                   await context.EnsureRequestSizeAsync(cartCommand.Items, XCartSettings.MaxItemsPerRequest);
 
                                    await CheckAuthByCartCommandAsync(context, cartCommand);
 
@@ -319,7 +319,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                                           .ResolveSynchronizedAsync(CartPrefix, "userId", _distributedLock, async context =>
                                                           {
                                                               var cartCommand = context.GetCartCommand<ChangeCartItemsQuantityCommand>();
-                                                              await context.EnsureRequestSizeAsync(cartCommand?.CartItems?.Count, XCartSettings.MaxItemsPerRequest);
+                                                              await context.EnsureRequestSizeAsync(cartCommand.CartItems, XCartSettings.MaxItemsPerRequest);
 
                                                               await CheckAuthByCartCommandAsync(context, cartCommand);
 
@@ -428,7 +428,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                               .ResolveSynchronizedAsync(CartPrefix, "userId", _distributedLock, async context =>
                                               {
                                                   var cartCommand = context.GetCartCommand<ChangeCartItemsSelectedCommand>();
-                                                  await context.EnsureRequestSizeAsync(cartCommand?.LineItemIds?.Count, XCartSettings.MaxItemsPerRequest);
+                                                  await context.EnsureRequestSizeAsync(cartCommand.LineItemIds, XCartSettings.MaxItemsPerRequest);
                                                   cartCommand.SelectedForCheckout = true;
 
                                                   await CheckAuthByCartCommandAsync(context, cartCommand);
@@ -446,7 +446,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                                 .ResolveSynchronizedAsync(CartPrefix, "userId", _distributedLock, async context =>
                                                 {
                                                     var cartCommand = context.GetCartCommand<ChangeCartItemsSelectedCommand>();
-                                                    await context.EnsureRequestSizeAsync(cartCommand?.LineItemIds?.Count, XCartSettings.MaxItemsPerRequest);
+                                                    await context.EnsureRequestSizeAsync(cartCommand.LineItemIds, XCartSettings.MaxItemsPerRequest);
 
                                                     await CheckAuthByCartCommandAsync(context, cartCommand);
 
@@ -533,7 +533,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                                   .ResolveSynchronizedAsync(CartPrefix, "userId", _distributedLock, async context =>
                                                   {
                                                       var cartCommand = context.GetCartCommand<RemoveCartItemsCommand>();
-                                                      await context.EnsureRequestSizeAsync(cartCommand?.LineItemIds?.Length, XCartSettings.MaxItemsPerRequest);
+                                                      await context.EnsureRequestSizeAsync(cartCommand.LineItemIds, XCartSettings.MaxItemsPerRequest);
 
                                                       await CheckAuthByCartCommandAsync(context, cartCommand);
 
@@ -1057,7 +1057,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                                  .ResolveSynchronizedAsync(CartPrefix, "userId", _distributedLock, async context =>
                                                  {
                                                      var cartCommand = context.GetCartCommand<AddCartItemsCommand>();
-                                                     await context.EnsureRequestSizeAsync(cartCommand?.CartItems?.Length, XCartSettings.MaxItemsPerRequest);
+                                                     await context.EnsureRequestSizeAsync(cartCommand.CartItems, XCartSettings.MaxItemsPerRequest);
 
                                                      await CheckAuthByCartCommandAsync(context, cartCommand);
 
@@ -1099,7 +1099,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                                  .ResolveSynchronizedAsync(CartPrefix, "userId", _distributedLock, async context =>
                                                  {
                                                      var cartCommand = context.GetCartCommand<AddCartItemsBulkCommand>();
-                                                     await context.EnsureRequestSizeAsync(cartCommand?.CartItems?.Count, XCartSettings.MaxItemsPerRequest);
+                                                     await context.EnsureRequestSizeAsync(cartCommand.CartItems, XCartSettings.MaxItemsPerRequest);
 
                                                      if (!string.IsNullOrEmpty(cartCommand.CartId))
                                                      {
@@ -1450,7 +1450,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                          {
                              var commandType = GenericTypeHelper.GetActualType<UpdateWishlistItemsCommand>();
                              var command = (UpdateWishlistItemsCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
-                             await context.EnsureRequestSizeAsync(command?.Items?.Count, XCartSettings.MaxItemsPerRequest);
+                             await context.EnsureRequestSizeAsync(command.Items, XCartSettings.MaxItemsPerRequest);
 
                              // Before Send: the handler persists, so authorizing afterwards let any caller who
                              // knows the list id write to someone else's list and only then be told no (VCST-6116).
@@ -1473,8 +1473,8 @@ namespace VirtoCommerce.XCart.Data.Schemas
                     var commandType = GenericTypeHelper.GetActualType<AddWishlistBulkItemCommand>();
                     var command = (AddWishlistBulkItemCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
                     // Each list is loaded, recalculated and saved: repeating an id must not repeat that work.
-                    command.ListIds = command.ListIds?.Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? [];
-                    await context.EnsureRequestSizeAsync(command.ListIds.Count, XCartSettings.MaxListsPerRequest);
+                    command.ListIds = GetDistinctListIds(command.ListIds);
+                    await context.EnsureRequestSizeAsync(command.ListIds, XCartSettings.MaxListsPerRequest);
                     await AuthorizeByListIdsAsync(context, command, command.ListIds);
                     var cartAggregateList = await context.GetMediator().Send(command);
 
@@ -1494,7 +1494,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                      .ResolveAsync(async context =>
                                      {
                                          var command = context.GetArgument<AddWishlistItemsCommand>(SchemaConstants.CommandName);
-                                         await context.EnsureRequestSizeAsync(command?.ListItems?.Count, XCartSettings.MaxItemsPerRequest);
+                                         await context.EnsureRequestSizeAsync(command.ListItems, XCartSettings.MaxItemsPerRequest);
                                          await AuthorizeByListIdAsync(context, command);
                                          var cartAggregate = await context.GetMediator().Send(command);
                                          context.SetExpandedObjectGraph(cartAggregate.Cart);
@@ -1527,7 +1527,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                          {
                              var commandType = GenericTypeHelper.GetActualType<RemoveWishlistItemsCommand>();
                              var command = (RemoveWishlistItemsCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
-                             await context.EnsureRequestSizeAsync(command?.LineItemIds?.Count, XCartSettings.MaxItemsPerRequest);
+                             await context.EnsureRequestSizeAsync(command.LineItemIds, XCartSettings.MaxItemsPerRequest);
                              await AuthorizeByListIdAsync(context, command);
                              var cartAggregate = await context.GetMediator().Send(command);
                              context.SetExpandedObjectGraph(cartAggregate);
@@ -1595,6 +1595,11 @@ namespace VirtoCommerce.XCart.Data.Schemas
             }
 
             return new PagedConnection<CartAggregate>(response.Results, query.Skip, query.Take, response.TotalCount);
+        }
+
+        private static List<string> GetDistinctListIds(IList<string> listIds)
+        {
+            return listIds?.Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? [];
         }
 
         private async Task CheckAuthByCartCommandAsync(IResolveFieldContext context, CartCommand cartCommand)
