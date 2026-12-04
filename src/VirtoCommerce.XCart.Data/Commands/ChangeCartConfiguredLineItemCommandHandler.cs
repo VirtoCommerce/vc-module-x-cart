@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using FluentValidation;
 using MediatR;
 using VirtoCommerce.CartModule.Core.Model;
 using VirtoCommerce.Platform.Core.Common;
@@ -9,6 +10,7 @@ using VirtoCommerce.XCart.Core;
 using VirtoCommerce.XCart.Core.Commands;
 using VirtoCommerce.XCart.Core.Commands.BaseCommands;
 using VirtoCommerce.XCart.Core.Services;
+using VirtoCommerce.XCart.Core.Validators;
 using static VirtoCommerce.CatalogModule.Core.ModuleConstants;
 
 namespace VirtoCommerce.XCart.Data.Commands;
@@ -31,6 +33,11 @@ public class ChangeCartConfiguredLineItemCommandHandler : CartCommandHandler<Cha
         if (lineItem == null)
         {
             return cartAggregate;
+        }
+
+        if (request.Quantity <= 0)
+        {
+            throw new ValidationException([CartErrorDescriber.ProductMinQuantityError(lineItem, request.Quantity.Value, 1)]);
         }
 
         var oldConfigurationItems = lineItem.ConfigurationItems?.ToList() ?? [];

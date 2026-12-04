@@ -22,7 +22,12 @@ namespace VirtoCommerce.XCart.Core.Validators
 
                 var minQuantity = cartProduct?.GetMinQuantity();
 
-                if (lineItemContext.LineItem.Quantity > ModuleConstants.LineItemQualityLimit)
+                if (lineItem.Quantity <= 0)
+                {
+                    // PRODUCT_MIN_QTY
+                    context.AddFailure(CartErrorDescriber.ProductMinQuantityError(lineItem, lineItem.Quantity, 1));
+                }
+                else if (lineItemContext.LineItem.Quantity > ModuleConstants.LineItemQualityLimit)
                 {
                     // LINE_ITEM_LIMIT
                     context.AddFailure(CartErrorDescriber.ProductQuantityLimitError(lineItemContext.LineItem, ModuleConstants.LineItemQualityLimit));

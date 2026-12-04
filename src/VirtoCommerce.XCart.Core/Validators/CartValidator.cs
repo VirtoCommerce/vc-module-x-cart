@@ -1,6 +1,9 @@
 using System.Linq;
 using FluentValidation;
+using VirtoCommerce.CartModule.Core.Model;
+using VirtoCommerce.CatalogModule.Core.Model.Configuration;
 using VirtoCommerce.Platform.Core.Common;
+using static VirtoCommerce.CatalogModule.Core.ModuleConstants;
 
 namespace VirtoCommerce.XCart.Core.Validators;
 
@@ -101,6 +104,47 @@ public class CartValidator : AbstractValidator<CartValidationContext>, ICartVali
         ValidateConfiguredLineItems(cartContext, context);
     }
 
+    /// <summary>
+    /// Re-checks the stored configuration against the product configuration: items can reach the cart from a
+    /// wishlist or the saved-for-later list, where configuration errors are not enforced.
+    /// </summary>
+    protected virtual void ValidateConfigurationItems(LineItem lineItem, ProductConfiguration configuration, ValidationContext<CartValidationContext> context)
+    {
+        var sections = configuration.Sections.ToDictionary(x => x.Id);
+
+        foreach (var configurationItem in lineItem.ConfigurationItems?.Where(x => x.SelectedForCheckout) ?? [])
+        {
+            if (!sections.TryGetValue(configurationItem.SectionId ?? string.Empty, out var section) || section.Type != configurationItem.Type)
+            {
+                context.AddFailure(CartErrorDescriber.ConfigurationSectionNotFound(lineItem, configurationItem.SectionId));
+                continue;
+            }
+
+            switch (section.Type)
+            {
+                case ConfigurationSectionTypeProduct or ConfigurationSectionTypeVariation when configurationItem.Quantity <= 0:
+                    context.AddFailure(CartErrorDescriber.ProductMinQuantityError(lineItem, configurationItem.Quantity, 1));
+                    break;
+                case ConfigurationSectionTypeProduct when section.Options.Count > 0 && section.Options.All(x => x.ProductId != configurationItem.ProductId):
+                    context.AddFailure(CartErrorDescriber.ProductUnavailableForSectionError(nameof(LineItem), configurationItem.ProductId, section.Id));
+                    break;
+                case ConfigurationSectionTypeText when !IsTextAllowed(section, configurationItem.CustomText):
+                    context.AddFailure(CartErrorDescriber.CustomTextMaxLengthExceeded(lineItem, section.MaxLength ?? 0));
+                    break;
+            }
+        }
+    }
+
+    private static bool IsTextAllowed(ProductConfigurationSection section, string customText)
+    {
+        if (string.IsNullOrEmpty(customText) || !section.MaxLength.HasValue || customText.Length <= section.MaxLength.Value)
+        {
+            return true;
+        }
+
+        return section.AllowPredefinedOptions && section.Options.Any(x => string.Equals(x.Text, customText, System.StringComparison.Ordinal));
+    }
+
     protected virtual void ValidateConfiguredLineItems(CartValidationContext cartContext, ValidationContext<CartValidationContext> context)
     {
         if (cartContext.ProductConfigurations.IsNullOrEmpty())
@@ -132,6 +176,8 @@ public class CartValidator : AbstractValidator<CartValidationContext>, ICartVali
             {
                 context.AddFailure(CartErrorDescriber.MissingRequiredSections(lineItem, missingRequiredSectionIds));
             }
+
+            ValidateConfigurationItems(lineItem, configuration, context);
         }
     }
 }

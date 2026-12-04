@@ -314,6 +314,11 @@ namespace VirtoCommerce.XCart.Core
             ArgumentNullException.ThrowIfNull(newCartItem);
             ArgumentNullException.ThrowIfNull(newConfiguredItem);
 
+            if (!IsNewItemQuantityAllowed(newCartItem, newConfiguredItem))
+            {
+                return null;
+            }
+
             var configurationErrors = await _cartValidatorRegistry.ValidateAsync(new ConfigurationItemValidationContext { LineItem = newConfiguredItem });
             if (configurationErrors.Count > 0)
             {
@@ -356,6 +361,29 @@ namespace VirtoCommerce.XCart.Core
             return newConfiguredItem;
         }
 
+        /// <summary>
+        /// The quantity bounds hold on every add, even when other validation errors are ignored (wishlists, moves):
+        /// a line with a non-positive or excessive quantity is never stored.
+        /// </summary>
+        protected virtual bool IsNewItemQuantityAllowed(NewCartItem newCartItem, IEntity entity)
+        {
+            entity ??= new LineItem { ProductId = newCartItem.ProductId };
+
+            if (newCartItem.Quantity <= 0)
+            {
+                OperationValidationErrors.Add(CartErrorDescriber.ProductMinQuantityError(entity, newCartItem.Quantity, 1));
+                return false;
+            }
+
+            if (newCartItem.Quantity > ModuleConstants.LineItemQualityLimit)
+            {
+                OperationValidationErrors.Add(CartErrorDescriber.ProductQuantityLimitError(entity, ModuleConstants.LineItemQualityLimit));
+                return false;
+            }
+
+            return true;
+        }
+
         public virtual async Task<CartAggregate> AddItemAsync(NewCartItem newCartItem)
         {
             await AddItemAndReturnAsync(newCartItem);
@@ -383,7 +411,7 @@ namespace VirtoCommerce.XCart.Core
             {
                 OperationValidationErrors.AddRange(validationErrors);
 
-                if (!newCartItem.IgnoreValidationErrors)
+                if (!newCartItem.IgnoreValidationErrors || !IsNewItemQuantityAllowed(newCartItem, newCartItem.CartProduct?.Product))
                 {
                     return null;
                 }
@@ -664,7 +692,9 @@ namespace VirtoCommerce.XCart.Core
 
         protected virtual bool IsQuantityChangeRejected(ItemQtyAdjustment qtyAdjustment, IList<ValidationFailure> validationErrors)
         {
-            return validationErrors.Any(x => x.ErrorCode == "PRODUCT_PACK_SIZE_LIMIT");
+            // A non-positive quantity is a removal, never a stored quantity; read-only and gift lines keep theirs.
+            return qtyAdjustment.NewQuantity <= 0 ||
+                validationErrors.Any(x => x.ErrorCode is "PRODUCT_PACK_SIZE_LIMIT" or "LINE_ITEM_IS_READ_ONLY");
         }
 
         public virtual Task<CartAggregate> ChangeItemCommentAsync(NewItemComment newItemComment)
