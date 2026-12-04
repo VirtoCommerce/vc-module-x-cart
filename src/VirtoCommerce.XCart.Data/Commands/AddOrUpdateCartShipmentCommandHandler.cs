@@ -12,6 +12,7 @@ using VirtoCommerce.ShippingModule.Core.Services;
 using VirtoCommerce.XCart.Core;
 using VirtoCommerce.XCart.Core.Commands;
 using VirtoCommerce.XCart.Core.Commands.BaseCommands;
+using VirtoCommerce.XCart.Core.Extensions;
 using VirtoCommerce.XCart.Core.Models;
 using VirtoCommerce.XCart.Core.Services;
 using ModuleConstants = VirtoCommerce.ShippingModule.Core.ModuleConstants;
@@ -46,7 +47,9 @@ namespace VirtoCommerce.XCart.Data.Commands
             var existingShipment = cartAggregate.Cart.Shipments.FirstOrDefault(s => shipmentId != null && s.Id == shipmentId);
             var previousShipmentCode = existingShipment?.ShipmentMethodCode;
             var previousDeliveryAddressKey = existingShipment?.DeliveryAddress?.Key;
-            var shipment = request.Shipment.MapTo(existingShipment);
+            // The aggregate is shared through the cache: change a copy, which replaces the original only after validation.
+            var shipment = request.Shipment.MapTo(existingShipment?.CloneTyped());
+            ApplyClientAmountPolicy(request.Shipment, shipment, existingShipment, cartAggregate.ClientAmountPolicy);
 
             ClearAddressInfo(request, shipment, previousShipmentCode);
 
@@ -82,6 +85,26 @@ namespace VirtoCommerce.XCart.Data.Commands
 
             cartAggregate = await SaveCartAsync(cartAggregate);
             return await GetCartById(cartAggregate.Cart.Id, request.CultureName);
+        }
+
+        /// <summary>
+        /// Keeps the server-owned amounts of the shipment unless the application accepts client values.
+        /// </summary>
+        protected virtual void ApplyClientAmountPolicy(ExpCartShipment input, Shipment shipment, Shipment existingShipment, ClientAmountPolicy policy)
+        {
+            if (policy == ClientAmountPolicy.Accept)
+            {
+                return;
+            }
+
+            if (policy == ClientAmountPolicy.Reject)
+            {
+                ClientAmountPolicyExtensions.ThrowIfSpecified(input.Price, nameof(input.Price));
+                ClientAmountPolicyExtensions.ThrowIfSpecified(input.Currency, nameof(input.Currency));
+            }
+
+            shipment.Price = existingShipment?.Price ?? 0;
+            shipment.Currency = existingShipment?.Currency;
         }
 
         protected virtual Task InitializeNewShipmentAsync(

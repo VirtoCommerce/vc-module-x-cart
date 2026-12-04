@@ -195,6 +195,15 @@ namespace VirtoCommerce.XCart.Core
         ];
 
         /// <summary>
+        /// How payment and shipment amounts sent by the client are treated. With any value but
+        /// <see cref="ClientAmountPolicy.Accept"/> the server owns them: prices come from the selected method,
+        /// the currency from the cart, and the amount of a single payment follows the cart total.
+        /// </summary>
+        public ClientAmountPolicy ClientAmountPolicy { get; set; } = ClientAmountPolicy.Ignore;
+
+        public bool HasServerOwnedAmounts => ClientAmountPolicy != ClientAmountPolicy.Accept;
+
+        /// <summary>
         /// Per-ruleSet validation results cache. Populated by <see cref="ValidateAsync(string)"/>.
         /// Cleared by <see cref="ClearValidationCache"/>.
         /// </summary>
@@ -815,6 +824,11 @@ namespace VirtoCommerce.XCart.Core
         {
             EnsureCartExists();
 
+            if (HasServerOwnedAmounts)
+            {
+                SetShipmentPrice(shipment, availRates);
+            }
+
             var validationContext = new ShipmentValidationContext
             {
                 Shipment = shipment,
@@ -901,6 +915,11 @@ namespace VirtoCommerce.XCart.Core
             };
             await _cartValidatorRegistry.ValidateAsync(validationContext, options => options.IncludeRuleSets(ValidationRuleSet).ThrowOnFailures());
 
+            if (HasServerOwnedAmounts)
+            {
+                SetPaymentPrice(payment, availPaymentMethods);
+            }
+
             payment.Currency ??= Cart.Currency;
             await RemoveExistingPaymentAsync(payment);
             if (payment.BillingAddress != null)
@@ -913,6 +932,61 @@ namespace VirtoCommerce.XCart.Core
             Cart.Payments.Add(payment);
 
             return this;
+        }
+
+        /// <summary>
+        /// Sets the shipment price from the matching shipping rate, or to zero when no shipping method is selected.
+        /// Without rates (cart merge) a shipment with a method keeps the price it already has.
+        /// </summary>
+        protected virtual void SetShipmentPrice(Shipment shipment, IEnumerable<ShippingRate> availRates)
+        {
+            if (string.IsNullOrEmpty(shipment.ShipmentMethodCode))
+            {
+                shipment.Price = 0;
+                shipment.DiscountAmount = 0;
+                return;
+            }
+
+            var shippingRate = availRates?.FirstOrDefault(x => shipment.ShipmentMethodCode.EqualsIgnoreCase(x.ShippingMethod?.Code) && shipment.ShipmentMethodOption.EqualsIgnoreCase(x.OptionName));
+            if (shippingRate != null)
+            {
+                shipment.Price = shippingRate.Rate;
+                shipment.DiscountAmount = shippingRate.DiscountAmount;
+            }
+        }
+
+        /// <summary>
+        /// Sets the payment price and currency from the matching payment method and the cart, or the price to zero
+        /// when no payment method is selected. Without methods (cart merge) a payment with a method keeps its price.
+        /// </summary>
+        protected virtual void SetPaymentPrice(Payment payment, IEnumerable<PaymentMethod> availPaymentMethods)
+        {
+            payment.Currency = Cart.Currency;
+
+            if (string.IsNullOrEmpty(payment.PaymentGatewayCode))
+            {
+                payment.Price = 0;
+                payment.DiscountAmount = 0;
+                return;
+            }
+
+            var paymentMethod = availPaymentMethods?.FirstOrDefault(x => payment.PaymentGatewayCode.EqualsIgnoreCase(x.Code));
+            if (paymentMethod != null)
+            {
+                payment.Price = paymentMethod.Price;
+                payment.DiscountAmount = paymentMethod.DiscountAmount;
+            }
+        }
+
+        /// <summary>
+        /// The amount of a single payment is the cart total; it becomes the sum of the order payment.
+        /// </summary>
+        protected virtual void UpdatePaymentAmount()
+        {
+            if (HasServerOwnedAmounts && Cart.Payments?.Count == 1)
+            {
+                Cart.Payments.First().Amount = Cart.Total;
+            }
         }
 
         public virtual Task<CartAggregate> AddOrUpdateCartAddressByTypeAsync(CartModule.Core.Model.Address address)
@@ -1132,6 +1206,8 @@ namespace VirtoCommerce.XCart.Core
             }
 
             _cartTotalsCalculator.CalculateTotals(Cart);
+            UpdatePaymentAmount();
+
             return this;
         }
 
