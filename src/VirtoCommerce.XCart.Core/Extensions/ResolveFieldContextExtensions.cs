@@ -90,6 +90,8 @@ namespace VirtoCommerce.XCart.Core.Extensions
             if (cartCommand != null)
             {
                 cartCommand.OrganizationId = context.GetCurrentOrganizationId();
+                // An empty user id would match the carts of every customer in a search, so it means no user.
+                cartCommand.UserId = NormalizeUserId(cartCommand.UserId);
             }
 
             return cartCommand;
@@ -99,7 +101,7 @@ namespace VirtoCommerce.XCart.Core.Extensions
         {
             var result = AbstractTypeFactory<T>.TryCreateInstance();
             result.StoreId = context.GetArgumentOrValue<string>("storeId");
-            result.UserId = context.GetArgumentOrValue<string>("userId");
+            result.UserId = NormalizeUserId(context.GetArgumentOrValue<string>("userId"));
             result.OrganizationId = context.GetCurrentOrganizationId();
             result.CurrencyCode = context.GetArgumentOrValue<string>("currencyCode");
             result.CultureName = context.GetArgumentOrValue<string>("cultureName");
@@ -107,6 +109,11 @@ namespace VirtoCommerce.XCart.Core.Extensions
             result.CartName = context.GetArgumentOrValue<string>("cartName");
 
             return result;
+        }
+
+        private static string NormalizeUserId(string userId)
+        {
+            return string.IsNullOrWhiteSpace(userId) ? null : userId;
         }
     }
 }

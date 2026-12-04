@@ -150,7 +150,7 @@ namespace VirtoCommerce.XCart.Data.Services
 
             var criteria = AbstractTypeFactory<ShoppingCartSearchCriteria>.TryCreateInstance();
             criteria.StoreId = cartRequest.StoreId; // IMPORTANT! Need to specify customerId, otherwise any user cart could be returned while we expect anonymous in this case.
-            criteria.CustomerId = cartRequest.UserId ?? AnonymousUser.UserName;
+            criteria.CustomerId = cartRequest.UserId.EmptyToNull() ?? AnonymousUser.UserName;
             criteria.OrganizationId = cartRequest.OrganizationId;
             criteria.OrganizationIdIsEmpty = string.IsNullOrEmpty(cartRequest.OrganizationId);
             criteria.Name = cartRequest.CartName;
@@ -178,7 +178,7 @@ namespace VirtoCommerce.XCart.Data.Services
             }
 
             criteria = criteria.CloneTyped();
-            criteria.CustomerId ??= AnonymousUser.UserName;
+            criteria.CustomerId = criteria.CustomerId.EmptyToNull() ?? AnonymousUser.UserName;
 
             var cartSearchResult = await _shoppingCartSearchService.SearchAllAsync(criteria);
             //The null value for the Type parameter should be interpreted as a valuable parameter, and we must return a cart object with Type property that has null exactly set.
@@ -200,7 +200,7 @@ namespace VirtoCommerce.XCart.Data.Services
             }
 
             criteria = criteria.CloneTyped();
-            criteria.CustomerId ??= AnonymousUser.UserName;
+            criteria.CustomerId = criteria.CustomerId.EmptyToNull() ?? AnonymousUser.UserName;
 
             var cartSearchResult = await _shoppingCartSearchService.SearchAllAsync(criteria);
             //The null value for the Type parameter should be interpreted as a valuable parameter, and we must return a cart object with Type property that has null exactly set.

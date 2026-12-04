@@ -57,12 +57,15 @@ namespace VirtoCommerce.XCart.Data.Commands
             {
                 var preferenceKey = GeneratePreferenceKey(request, shipment, cartAggregate);
 
+                // The preferences are those of the cart owner, never of a user named in the request.
+                var customerId = cartAggregate.Cart.CustomerId;
+
                 if (request.Shipment.DeliveryAddress?.Value != null || request.Shipment.PickupLocationId?.Value != null)
                 {
-                    await SaveAddressToPreferencesAsync(request.UserId, preferenceKey, request.Shipment.DeliveryAddress?.Value, request.Shipment.PickupLocationId?.Value, cancellationToken);
+                    await SaveAddressToPreferencesAsync(customerId, preferenceKey, request.Shipment.DeliveryAddress?.Value, request.Shipment.PickupLocationId?.Value, cancellationToken);
                 }
 
-                await LoadAddressFromPreferencesAsync(request.UserId, preferenceKey, shipment, cartAggregate, cancellationToken);
+                await LoadAddressFromPreferencesAsync(customerId, preferenceKey, shipment, cartAggregate, cancellationToken);
             }
 
             if (existingShipment == null)

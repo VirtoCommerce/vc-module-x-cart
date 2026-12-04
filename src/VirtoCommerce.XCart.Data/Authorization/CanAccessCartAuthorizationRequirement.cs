@@ -75,7 +75,10 @@ namespace VirtoCommerce.XCart.Data.Authorization
                         authorized = cart.CustomerId == GetUserId(context);
                         break;
                     case ShoppingCart cart when !context.User.Identity.IsAuthenticated:
-                        authorized = cart.IsAnonymous;
+                        authorized = await IsGuestCartAsync(cart);
+                        break;
+                    case GuestCartResource guestCart:
+                        authorized = await IsGuestCartAsync(guestCart.Cart);
                         break;
                     case IEnumerable<ShoppingCart> carts:
                         var user = GetUserId(context);
@@ -117,8 +120,41 @@ namespace VirtoCommerce.XCart.Data.Authorization
             return context.User.GetUserId();
         }
 
+        /// <summary>
+        /// A guest cart belongs to no registered account. IsAnonymous alone is not enough: it is set when the
+        /// customer resolves to no member, which also holds for registered accounts without a contact.
+        /// </summary>
+        protected virtual async Task<bool> IsGuestCartAsync(ShoppingCart cart)
+        {
+            if (cart is not { IsAnonymous: true })
+            {
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(cart.CustomerId))
+            {
+                return true;
+            }
+
+            using var userManager = _userManagerFactory();
+            return await userManager.FindByIdAsync(cart.CustomerId) == null;
+        }
+
+        /// <summary>
+        /// Wishlist operations work on lists only: a regular cart is reachable only through the cart operations.
+        /// </summary>
+        protected virtual bool IsList(ShoppingCart cart)
+        {
+            return cart.Type.EqualsIgnoreCase(CartType.Wishlist) || cart.Type.EqualsIgnoreCase(CartType.SavedForLater);
+        }
+
         private bool CheckWishlistUserContext(WishlistUserContext context)
         {
+            if (context.Cart != null && !IsList(context.Cart))
+            {
+                return false;
+            }
+
             // A command may only act as the caller: userId names the owner of the list being created or cloned, and
             // a clone's source list is shared - so this has to run before the shared-cart branch returns (VCST-6125).
             if (!string.IsNullOrEmpty(context.UserId) && !context.UserId.EqualsIgnoreCase(context.CurrentUserId))

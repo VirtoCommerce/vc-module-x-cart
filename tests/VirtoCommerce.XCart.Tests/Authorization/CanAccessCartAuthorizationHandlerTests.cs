@@ -89,6 +89,7 @@ namespace VirtoCommerce.XCart.Tests.Authorization
                 Scope = CartSharingScope.Organization,
                 Cart = new ShoppingCart
                 {
+                    Type = CartModule.Core.ModuleConstants.CartType.Wishlist,
                     CustomerId = OwnerId,
                     OrganizationId = OrgId,
                     SharingSettings = [new CartSharingSetting { Scope = CartSharingScope.Organization }],

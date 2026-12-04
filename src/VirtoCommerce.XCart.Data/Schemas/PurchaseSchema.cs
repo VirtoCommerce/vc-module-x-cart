@@ -1094,7 +1094,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
 
                                                      if (!string.IsNullOrEmpty(cartCommand.CartId))
                                                      {
-                                                         await CheckAuthAsyncByCartId(context, cartCommand.CartId);
+                                                         await CheckAuthAsyncByCartId(context, cartCommand.CartId, cartCommand);
                                                      }
                                                      else
                                                      {
@@ -1586,7 +1586,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
         {
             if (!string.IsNullOrEmpty(cartCommand.CartId))
             {
-                await CheckAuthAsyncByCartId(context, cartCommand.CartId);
+                await CheckAuthAsyncByCartId(context, cartCommand.CartId, cartCommand);
             }
             else
             {
@@ -1599,7 +1599,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
             var criteria = new ShoppingCartSearchCriteria
             {
                 StoreId = request.StoreId,
-                CustomerId = request.UserId ?? AnonymousUser.UserName,
+                CustomerId = request.UserId.EmptyToNull() ?? AnonymousUser.UserName,
                 OrganizationId = request.OrganizationId,
                 OrganizationIdIsEmpty = string.IsNullOrEmpty(request.OrganizationId),
                 Name = request.CartName,
@@ -1623,13 +1623,20 @@ namespace VirtoCommerce.XCart.Data.Schemas
             }
         }
 
-        private async Task CheckAuthAsyncByCartId(IResolveFieldContext context, string cartId)
+        private async Task CheckAuthAsyncByCartId(IResolveFieldContext context, string cartId, ICartRequest request = null)
         {
             // A shared list authorizes on its recipients, so they must be loaded even though nothing else is.
             var cart = await _cartService.GetByIdAsync(cartId, CartResponseGroup.WithSharingTargets.ToString());
 
+            // Fail closed: an id that matches no cart is authorized as a request for the caller's own cart, or refused.
             if (cart == null)
             {
+                if (request == null)
+                {
+                    throw AccessDenied(context);
+                }
+
+                await CheckAuthByCartParamsAsync(context, request);
                 return;
             }
 
@@ -1651,10 +1658,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
             }
 
             // Sign-in merges the guest cart into the user's cart; any anonymous caller can open a guest cart anyway.
-            if (!secondCart.IsAnonymous)
-            {
-                await AuthorizeAsync(context, secondCart);
-            }
+            await AuthorizeAsync(context, secondCart.IsAnonymous ? new GuestCartResource(secondCart) : secondCart);
         }
 
         private async Task AuthorizeByListIdAsync(IResolveFieldContext context, WishlistCommand command, string scope = null, bool requireOwner = false)
