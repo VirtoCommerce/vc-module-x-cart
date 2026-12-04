@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using VirtoCommerce.CartModule.Core.Model;
 using VirtoCommerce.CartModule.Core.Model.Search;
 using VirtoCommerce.CartModule.Core.Services;
@@ -40,7 +41,9 @@ namespace VirtoCommerce.XCart.Data.Services
         private readonly IFileUploadService _fileUploadService;
 
         private readonly IPlatformMemoryCache _platformMemoryCache;
+        private readonly XCartOptions _options;
 
+        [Obsolete("Use the constructor with IOptions<XCartOptions>.", DiagnosticId = "VC0015", UrlFormat = "https://docs.virtocommerce.org/products/products-virto3-versions")]
         public CartAggregateRepository(
             Func<CartAggregate> cartAggregateFactory,
             IShoppingCartSearchService shoppingCartSearchService,
@@ -51,6 +54,21 @@ namespace VirtoCommerce.XCart.Data.Services
             ICartProductService cartProductsService,
             IPlatformMemoryCache platformMemoryCache,
             IFileUploadService fileUploadService)
+            : this(cartAggregateFactory, shoppingCartSearchService, shoppingCartService, currencyService, memberResolver, storeService, cartProductsService, platformMemoryCache, fileUploadService, Options.Create(new XCartOptions()))
+        {
+        }
+
+        public CartAggregateRepository(
+            Func<CartAggregate> cartAggregateFactory,
+            IShoppingCartSearchService shoppingCartSearchService,
+            IShoppingCartService shoppingCartService,
+            ICurrencyService currencyService,
+            IMemberResolver memberResolver,
+            IStoreService storeService,
+            ICartProductService cartProductsService,
+            IPlatformMemoryCache platformMemoryCache,
+            IFileUploadService fileUploadService,
+            IOptions<XCartOptions> options)
         {
             _cartAggregateFactory = cartAggregateFactory;
             _shoppingCartSearchService = shoppingCartSearchService;
@@ -61,6 +79,7 @@ namespace VirtoCommerce.XCart.Data.Services
             _cartProductsService = cartProductsService;
             _platformMemoryCache = platformMemoryCache;
             _fileUploadService = fileUploadService;
+            _options = options.Value;
         }
 
         public virtual async Task SaveAsync(CartAggregate cartAggregate)
@@ -131,7 +150,7 @@ namespace VirtoCommerce.XCart.Data.Services
 
             var criteria = AbstractTypeFactory<ShoppingCartSearchCriteria>.TryCreateInstance();
             criteria.StoreId = cartRequest.StoreId; // IMPORTANT! Need to specify customerId, otherwise any user cart could be returned while we expect anonymous in this case.
-            criteria.CustomerId = cartRequest.UserId ?? AnonymousUser.UserName;
+            criteria.CustomerId = cartRequest.UserId.EmptyToNull() ?? AnonymousUser.UserName;
             criteria.OrganizationId = cartRequest.OrganizationId;
             criteria.OrganizationIdIsEmpty = string.IsNullOrEmpty(cartRequest.OrganizationId);
             criteria.Name = cartRequest.CartName;
@@ -159,7 +178,7 @@ namespace VirtoCommerce.XCart.Data.Services
             }
 
             criteria = criteria.CloneTyped();
-            criteria.CustomerId ??= AnonymousUser.UserName;
+            criteria.CustomerId = criteria.CustomerId.EmptyToNull() ?? AnonymousUser.UserName;
 
             var cartSearchResult = await _shoppingCartSearchService.SearchAllAsync(criteria);
             //The null value for the Type parameter should be interpreted as a valuable parameter, and we must return a cart object with Type property that has null exactly set.
@@ -181,7 +200,7 @@ namespace VirtoCommerce.XCart.Data.Services
             }
 
             criteria = criteria.CloneTyped();
-            criteria.CustomerId ??= AnonymousUser.UserName;
+            criteria.CustomerId = criteria.CustomerId.EmptyToNull() ?? AnonymousUser.UserName;
 
             var cartSearchResult = await _shoppingCartSearchService.SearchAllAsync(criteria);
             //The null value for the Type parameter should be interpreted as a valuable parameter, and we must return a cart object with Type property that has null exactly set.
@@ -312,6 +331,7 @@ namespace VirtoCommerce.XCart.Data.Services
 
             using (CartAggregateBuilder.Build(aggregate))
             {
+                aggregate.ClientAmountPolicy = _options.ClientAmountPolicy;
                 aggregate.GrabCart(cart, store, member, currency);
 
                 // init cart currencies

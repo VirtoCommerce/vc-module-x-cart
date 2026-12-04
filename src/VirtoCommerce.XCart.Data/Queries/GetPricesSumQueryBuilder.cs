@@ -1,10 +1,17 @@
 using System;
+using System.Threading.Tasks;
+using GraphQL;
 using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+using VirtoCommerce.CartModule.Core.Model;
+using VirtoCommerce.CartModule.Core.Services;
+using VirtoCommerce.Platform.Core.Common;
 using Microsoft.AspNetCore.Authorization;
 using VirtoCommerce.Xapi.Core.BaseQueries;
 using VirtoCommerce.XCart.Core;
 using VirtoCommerce.XCart.Core.Queries;
 using VirtoCommerce.XCart.Core.Schemas;
+using VirtoCommerce.XCart.Data.Authorization;
 
 namespace VirtoCommerce.XCart.Data.Queries;
 
@@ -22,4 +29,17 @@ public class GetPricesSumQueryBuilder : QueryBuilder<GetPricesSumQuery, ExpPrice
     }
 
     protected override string Name => "pricesSum";
+
+    protected override async Task BeforeMediatorSend(IResolveFieldContext<object> context, GetPricesSumQuery request)
+    {
+        await base.BeforeMediatorSend(context, request);
+
+        // Authorized before any pricing work; a cart that is not found yields an empty sum.
+        var cartService = context.RequestServices.GetRequiredService<IShoppingCartService>();
+        var cart = string.IsNullOrEmpty(request.CartId) ? null : await cartService.GetByIdAsync(request.CartId, CartResponseGroup.Default.ToString());
+        if (cart != null)
+        {
+            await Authorize(context, cart, new CanAccessCartAuthorizationRequirement());
+        }
+    }
 }

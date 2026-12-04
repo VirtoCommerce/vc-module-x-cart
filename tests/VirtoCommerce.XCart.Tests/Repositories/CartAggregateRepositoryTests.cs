@@ -64,7 +64,8 @@ namespace VirtoCommerce.XCart.Tests.Repositories
                 _storeService.Object,
                 null,
                 null,
-                _fileUploadService.Object);
+                _fileUploadService.Object,
+                Options.Create(new XCartOptions()));
         }
 
         [Fact]
@@ -170,7 +171,8 @@ namespace VirtoCommerce.XCart.Tests.Repositories
                  _storeService.Object,
                  _cartProductServiceMock.Object,
                  _platformMemoryCache,
-                 _fileUploadService.Object);
+                 _fileUploadService.Object,
+                Options.Create(new XCartOptions()));
 
             var storeId = "Store";
             var store = _fixture.Create<Store>();
@@ -221,7 +223,8 @@ namespace VirtoCommerce.XCart.Tests.Repositories
                  _storeService.Object,
                  _cartProductServiceMock.Object,
                  _platformMemoryCache,
-                 _fileUploadService.Object);
+                 _fileUploadService.Object,
+                Options.Create(new XCartOptions()));
 
             var storeId = "Store";
             var store = _fixture.Create<Store>();
@@ -336,7 +339,8 @@ namespace VirtoCommerce.XCart.Tests.Repositories
                  _storeService.Object,
                  _cartProductServiceMock.Object,
                  _platformMemoryCache,
-                 _fileUploadService.Object);
+                 _fileUploadService.Object,
+                Options.Create(new XCartOptions()));
         }
 
         private static ShoppingCart SharedCart(string cartId, string customerId, string storeId, string currencyCode)
@@ -397,7 +401,8 @@ namespace VirtoCommerce.XCart.Tests.Repositories
                  _storeService.Object,
                  _cartProductServiceMock.Object,
                  _platformMemoryCache,
-                 _fileUploadService.Object);
+                 _fileUploadService.Object,
+                Options.Create(new XCartOptions()));
 
             var storeId = "Store";
             var store = _fixture.Create<Store>();

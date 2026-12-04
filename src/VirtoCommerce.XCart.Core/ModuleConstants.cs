@@ -12,6 +12,11 @@ namespace VirtoCommerce.XCart.Core
 
         public const int LineItemQualityLimit = 999999;
 
+        /// <summary>
+        /// The smallest quantity a line item or a configuration section item may have.
+        /// </summary>
+        public const int LineItemMinQuantity = 1;
+
         public static class ValidationRuleSets
         {
             public const string Default = "default";
@@ -36,6 +41,10 @@ namespace VirtoCommerce.XCart.Core
         {
             public static class General
             {
+                public const int DefaultMaxItemsPerRequest = 1000;
+                public const int DefaultMaxListsPerRequest = 100;
+                public const int DefaultMaxSearchPageSize = 100;
+
                 public static SettingDescriptor IsSelectedForCheckout { get; } = new SettingDescriptor
                 {
                     Name = "XPurchase.IsSelectedForCheckout",
@@ -45,11 +54,38 @@ namespace VirtoCommerce.XCart.Core
                     IsPublic = true,
                 };
 
+                public static SettingDescriptor MaxItemsPerRequest { get; } = new SettingDescriptor
+                {
+                    Name = "XCart.Limits.MaxItemsPerRequest",
+                    ValueType = SettingValueType.PositiveInteger,
+                    GroupName = "Cart|Limits",
+                    DefaultValue = DefaultMaxItemsPerRequest,
+                };
+
+                public static SettingDescriptor MaxListsPerRequest { get; } = new SettingDescriptor
+                {
+                    Name = "XCart.Limits.MaxListsPerRequest",
+                    ValueType = SettingValueType.PositiveInteger,
+                    GroupName = "Cart|Limits",
+                    DefaultValue = DefaultMaxListsPerRequest,
+                };
+
+                public static SettingDescriptor MaxSearchPageSize { get; } = new SettingDescriptor
+                {
+                    Name = "XCart.Limits.MaxSearchPageSize",
+                    ValueType = SettingValueType.PositiveInteger,
+                    GroupName = "Cart|Limits",
+                    DefaultValue = DefaultMaxSearchPageSize,
+                };
+
                 public static IEnumerable<SettingDescriptor> AllSettings
                 {
                     get
                     {
                         yield return IsSelectedForCheckout;
+                        yield return MaxItemsPerRequest;
+                        yield return MaxListsPerRequest;
+                        yield return MaxSearchPageSize;
                     }
                 }
             }

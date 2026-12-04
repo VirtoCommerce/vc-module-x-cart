@@ -14,6 +14,7 @@ using VirtoCommerce.CustomerModule.Core.Services;
 using VirtoCommerce.Platform.Caching;
 using VirtoCommerce.StoreModule.Core.Services;
 using VirtoCommerce.XCart.Core;
+using VirtoCommerce.XCart.Core.Models;
 using VirtoCommerce.XCart.Data.Services;
 using VirtoCommerce.XCart.Tests.Helpers;
 using Xunit;
@@ -76,7 +77,8 @@ public class SavedForLaterListServiceLineItemIdTests : XCartMoqHelper
             _storeServiceMock.Object,
             _cartProductServiceMock.Object,
             _platformMemoryCache,
-            _fileUploadService.Object);
+            _fileUploadService.Object,
+                Options.Create(new XCartOptions()));
     }
 
     [Fact]
