@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -55,9 +56,14 @@ namespace VirtoCommerce.XCart.Data.Commands
                 requestedItems = requestedItems.Where(x => !duplicates.ContainsKey(x.ProductSku)).ToList();
             }
 
+            var productsBySku = products
+                .Where(x => x.Code != null)
+                .GroupBy(x => x.Code)
+                .ToDictionary(x => x.Key, x => x.First());
+
             foreach (var item in requestedItems)
             {
-                var product = products.FirstOrDefault(x => x.Code == item.ProductSku);
+                var product = item.ProductSku != null ? productsBySku.GetValueOrDefault(item.ProductSku) : null;
                 if (product != null)
                 {
                     var newCartItem = AbstractTypeFactory<NewCartItem>.TryCreateInstance();
@@ -97,7 +103,18 @@ namespace VirtoCommerce.XCart.Data.Commands
 
         protected virtual async Task<IList<CatalogProduct>> FindProductsBySkuAsync(AddCartItemsBulkCommand request)
         {
-            var productSkus = request.CartItems.Select(x => x.ProductSku).ToList();
+            // Each SKU is sent once, and one page normally holds all matches: the whole SKU list used to be resent
+            // for every page of 20 results.
+            var productSkus = request.CartItems
+                .Select(x => x.ProductSku)
+                .Where(x => !string.IsNullOrEmpty(x))
+                .Distinct()
+                .ToList();
+
+            if (productSkus.Count == 0)
+            {
+                return [];
+            }
 
             long totalCount;
             var result = new List<CatalogProduct>();
@@ -108,7 +125,7 @@ namespace VirtoCommerce.XCart.Data.Commands
             indexedSearchCriteria.Terms = [new TermFilter { FieldName = "code", Values = productSkus }.ToString()];
             indexedSearchCriteria.SearchInVariations = true;
             indexedSearchCriteria.ResponseGroup = nameof(ItemResponseGroup.ItemInfo);
-            indexedSearchCriteria.Take = 20;
+            indexedSearchCriteria.Take = Math.Max(20, productSkus.Count);
 
             do
             {

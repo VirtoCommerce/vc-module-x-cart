@@ -45,11 +45,38 @@ namespace VirtoCommerce.XCart.Core
                     IsPublic = true,
                 };
 
+                public static SettingDescriptor MaxItemsPerRequest { get; } = new SettingDescriptor
+                {
+                    Name = "XCart.Limits.MaxItemsPerRequest",
+                    ValueType = SettingValueType.PositiveInteger,
+                    GroupName = "Cart|Limits",
+                    DefaultValue = 1000,
+                };
+
+                public static SettingDescriptor MaxListsPerRequest { get; } = new SettingDescriptor
+                {
+                    Name = "XCart.Limits.MaxListsPerRequest",
+                    ValueType = SettingValueType.PositiveInteger,
+                    GroupName = "Cart|Limits",
+                    DefaultValue = 100,
+                };
+
+                public static SettingDescriptor MaxSearchPageSize { get; } = new SettingDescriptor
+                {
+                    Name = "XCart.Limits.MaxSearchPageSize",
+                    ValueType = SettingValueType.PositiveInteger,
+                    GroupName = "Cart|Limits",
+                    DefaultValue = 100,
+                };
+
                 public static IEnumerable<SettingDescriptor> AllSettings
                 {
                     get
                     {
                         yield return IsSelectedForCheckout;
+                        yield return MaxItemsPerRequest;
+                        yield return MaxListsPerRequest;
+                        yield return MaxSearchPageSize;
                     }
                 }
             }
