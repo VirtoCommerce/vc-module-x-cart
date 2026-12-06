@@ -79,7 +79,7 @@ namespace VirtoCommerce.XCart.Data.Commands
             // between Shipment and DeliveryAddress. The incoming request Id/Key is ignored because
             // the domain model enforces a single address per shipment
             shipment.DeliveryAddress?.Key = previousDeliveryAddressKey;
-            await cartAggregate.AddShipmentAsync(shipment, await _cartAvailMethodService.GetAvailableShippingRatesAsync(cartAggregate));
+            await cartAggregate.AddShipmentAsync(shipment, await GetAvailableShippingRatesAsync(cartAggregate, shipment, existingShipment));
 
             if (!request.Shipment.DynamicProperties.IsNullOrEmpty())
             {
@@ -88,6 +88,33 @@ namespace VirtoCommerce.XCart.Data.Commands
 
             cartAggregate = await SaveCartAsync(cartAggregate);
             return await GetCartById(cartAggregate.Cart.Id, request.CultureName);
+        }
+
+        /// <summary>
+        /// Evaluates the shipping rates for the cart as it will be saved: the changed shipment (delivery address, method)
+        /// takes the place of the existing one while the rates are calculated, then the cart is restored.
+        /// </summary>
+        protected virtual async Task<IEnumerable<ShippingRate>> GetAvailableShippingRatesAsync(CartAggregate cartAggregate, Shipment shipment, Shipment existingShipment)
+        {
+            var cart = cartAggregate.Cart;
+            var savedShipments = cart.Shipments;
+
+            // The changed shipment keeps the position of the one it replaces: the first shipment is the primary one.
+            var candidateShipments = savedShipments.Select(x => x == existingShipment ? shipment : x).ToList();
+            if (existingShipment == null || !savedShipments.Contains(existingShipment))
+            {
+                candidateShipments.Add(shipment);
+            }
+
+            cart.Shipments = candidateShipments;
+            try
+            {
+                return await _cartAvailMethodService.GetAvailableShippingRatesAsync(cartAggregate);
+            }
+            finally
+            {
+                cart.Shipments = savedShipments;
+            }
         }
 
         /// <summary>
