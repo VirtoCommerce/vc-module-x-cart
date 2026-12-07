@@ -698,8 +698,10 @@ namespace VirtoCommerce.XCart.Core
 
         protected virtual bool IsQuantityChangeRejected(ItemQtyAdjustment qtyAdjustment, IList<ValidationFailure> validationErrors)
         {
-            // A non-positive quantity is a removal, never a stored quantity; read-only and gift lines keep theirs.
+            // A non-positive quantity is a removal, never a stored quantity; read-only and gift lines keep theirs;
+            // a quantity above the line limit is never stored.
             return qtyAdjustment.NewQuantity <= 0 ||
+                qtyAdjustment.NewQuantity > ModuleConstants.LineItemQualityLimit ||
                 validationErrors.Any(x => x.ErrorCode is "PRODUCT_PACK_SIZE_LIMIT" or "LINE_ITEM_IS_READ_ONLY");
         }
 
@@ -1500,8 +1502,15 @@ namespace VirtoCommerce.XCart.Core
 
             if (existingLineItem != null)
             {
-                var newQuantity = overrideQuantity ? newLineItem.Quantity : existingLineItem.Quantity + Math.Max(1, newLineItem.Quantity);
-                await InnerChangeItemQuantityAsync(existingLineItem, newQuantity, product);
+                var newQuantity = overrideQuantity ? newLineItem.Quantity : (long)existingLineItem.Quantity + Math.Max(1, newLineItem.Quantity);
+                if (newQuantity > ModuleConstants.LineItemQualityLimit)
+                {
+                    // The merged line would exceed the line limit: the existing line keeps its quantity.
+                    OperationValidationErrors.Add(CartErrorDescriber.ProductQuantityLimitError(existingLineItem, ModuleConstants.LineItemQualityLimit));
+                    return existingLineItem;
+                }
+
+                await InnerChangeItemQuantityAsync(existingLineItem, (int)newQuantity, product);
 
                 existingLineItem.FulfillmentCenterId = newLineItem.FulfillmentCenterId;
                 existingLineItem.FulfillmentCenterName = newLineItem.FulfillmentCenterName;

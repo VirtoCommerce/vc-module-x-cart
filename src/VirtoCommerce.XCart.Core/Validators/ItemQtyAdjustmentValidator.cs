@@ -16,6 +16,15 @@ namespace VirtoCommerce.XCart.Core.Validators
             RuleFor(x => x.LineItemId).NotNull();
             RuleFor(x => x.CartProduct).NotNull();
 
+            // The line limit holds in every rule set, wishlists included.
+            RuleFor(x => x).Custom((qtyAdjust, context) =>
+            {
+                if (qtyAdjust.NewQuantity > ModuleConstants.LineItemQualityLimit)
+                {
+                    context.AddFailure(CartErrorDescriber.ProductQuantityLimitError((IEntity)qtyAdjust.LineItem ?? new LineItem { Id = qtyAdjust.LineItemId }, ModuleConstants.LineItemQualityLimit));
+                }
+            });
+
             RuleSet(ModuleConstants.ValidationRuleSets.Strict, () =>
             {
                 RuleFor(x => x).Custom((qtyAdjust, context) =>

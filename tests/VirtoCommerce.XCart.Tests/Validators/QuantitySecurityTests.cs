@@ -102,6 +102,55 @@ namespace VirtoCommerce.XCart.Tests.Validators
             lineItem.Quantity.Should().Be(2);
         }
 
+        // Wishlists validate quantity changes with the default rule set only; the line limit still holds.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task ChangeItemQuantity_AboveLineLimit_KeepsQuantity(bool isWishlist)
+        {
+            var (cartAggregate, lineItem, cartProduct) = CreateCart(isReadOnly: false);
+            if (isWishlist)
+            {
+                cartAggregate.ValidationRuleSet = ["default"];
+            }
+
+            await cartAggregate.ChangeItemQuantityAsync(new ItemQtyAdjustment { LineItem = lineItem, LineItemId = lineItem.Id, NewQuantity = ModuleConstants.LineItemQualityLimit + 1, CartProduct = cartProduct });
+
+            lineItem.Quantity.Should().Be(2);
+            cartAggregate.OperationValidationErrors.Should().Contain(x => x.ErrorCode == "LINE_ITEM_LIMIT");
+        }
+
+        [Fact]
+        public async Task ChangeItemQuantity_AtLineLimit_IsApplied()
+        {
+            var (cartAggregate, lineItem, cartProduct) = CreateCart(isReadOnly: false);
+            cartAggregate.ValidationRuleSet = ["default"];
+
+            await cartAggregate.ChangeItemQuantityAsync(new ItemQtyAdjustment { LineItem = lineItem, LineItemId = lineItem.Id, NewQuantity = ModuleConstants.LineItemQualityLimit, CartProduct = cartProduct });
+
+            lineItem.Quantity.Should().Be(ModuleConstants.LineItemQualityLimit);
+        }
+
+        // Adding a product that is already on the list adds to its quantity: the sum stays within the line limit.
+        [Fact]
+        public async Task AddItem_IgnoringValidationErrors_MergedQuantityAboveLineLimit_KeepsQuantity()
+        {
+            var cartAggregate = GetValidCartAggregate();
+            var newCartItem = BuildNewCartItem("product", 1, 90m);
+            newCartItem.IgnoreValidationErrors = true;
+            _mapperMock
+                .Setup(m => m.ToLineItem(It.IsAny<CartProduct>(), It.IsAny<CartMappingContext>()))
+                .Returns<CartProduct, CartMappingContext>((cp, _) => new LineItem { ProductId = cp.Id });
+            var existing = new LineItem { Id = "line-1", ProductId = newCartItem.CartProduct.Id, Quantity = ModuleConstants.LineItemQualityLimit, Currency = CURRENCY_CODE };
+            cartAggregate.Cart.Items = [existing];
+
+            await cartAggregate.AddItemAndReturnAsync(newCartItem);
+
+            cartAggregate.Cart.Items.Should().ContainSingle();
+            existing.Quantity.Should().Be(ModuleConstants.LineItemQualityLimit);
+            cartAggregate.OperationValidationErrors.Should().Contain(x => x.ErrorCode == "LINE_ITEM_LIMIT");
+        }
+
         [Theory]
         [InlineData(-2)]
         [InlineData(0)]
