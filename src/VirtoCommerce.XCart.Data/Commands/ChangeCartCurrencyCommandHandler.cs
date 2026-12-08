@@ -45,11 +45,12 @@ namespace VirtoCommerce.XCart.Data.Commands
 
             var newCurrencyCartRequest = new ChangeCartCurrencyCommand
             {
-                StoreId = request.StoreId ?? currentCurrencyCartAggregate.Cart.StoreId,
+                // The cart in the new currency belongs to the owner of the authorized cart, never to a user named in the request.
+                StoreId = currentCurrencyCartAggregate.Cart.StoreId,
                 CartName = request.CartName ?? currentCurrencyCartAggregate.Cart.Name,
                 CartType = request.CartType ?? currentCurrencyCartAggregate.Cart.Type,
-                UserId = request.UserId ?? currentCurrencyCartAggregate.Cart.CustomerId,
-                OrganizationId = request.OrganizationId ?? currentCurrencyCartAggregate.Cart.OrganizationId,
+                UserId = currentCurrencyCartAggregate.Cart.CustomerId,
+                OrganizationId = currentCurrencyCartAggregate.Cart.OrganizationId,
                 CultureName = request.CultureName ?? currentCurrencyCartAggregate.Cart.LanguageCode,
                 CurrencyCode = request.NewCurrencyCode,
             };
