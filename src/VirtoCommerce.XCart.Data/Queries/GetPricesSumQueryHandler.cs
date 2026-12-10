@@ -32,6 +32,13 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
         }
 
         var currentCartAggregate = await _cartAggregateRepository.GetCartByIdAsync(request.CartId);
+        if (currentCartAggregate == null)
+        {
+            return result;
+        }
+
+        // Prices are those of the cart owner, never of a user the caller names.
+        request.UserId = currentCartAggregate.Cart.CustomerId;
         var tempCartAggregate = await CreateNewCartAggregateAsync(request);
 
         await CopyItems(currentCartAggregate, tempCartAggregate, request.LineItemIds);

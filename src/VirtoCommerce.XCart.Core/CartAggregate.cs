@@ -195,6 +195,15 @@ namespace VirtoCommerce.XCart.Core
         ];
 
         /// <summary>
+        /// How payment and shipment amounts sent by the client are treated. With any value but
+        /// <see cref="ClientAmountPolicy.Accept"/> the server owns them: prices come from the selected method,
+        /// the currency from the cart, and the amount of a single payment follows the cart total.
+        /// </summary>
+        public ClientAmountPolicy ClientAmountPolicy { get; set; } = ClientAmountPolicy.Ignore;
+
+        protected virtual bool HasServerOwnedAmounts => ClientAmountPolicy != ClientAmountPolicy.Accept;
+
+        /// <summary>
         /// Per-ruleSet validation results cache. Populated by <see cref="ValidateAsync(string)"/>.
         /// Cleared by <see cref="ClearValidationCache"/>.
         /// </summary>
@@ -305,6 +314,11 @@ namespace VirtoCommerce.XCart.Core
             ArgumentNullException.ThrowIfNull(newCartItem);
             ArgumentNullException.ThrowIfNull(newConfiguredItem);
 
+            if (!IsNewItemQuantityAllowed(newCartItem, newConfiguredItem))
+            {
+                return null;
+            }
+
             var configurationErrors = await _cartValidatorRegistry.ValidateAsync(new ConfigurationItemValidationContext { LineItem = newConfiguredItem });
             if (configurationErrors.Count > 0)
             {
@@ -347,6 +361,46 @@ namespace VirtoCommerce.XCart.Core
             return newConfiguredItem;
         }
 
+        /// <summary>
+        /// Validates the new item and records the errors. With <see cref="NewCartItem.IgnoreValidationErrors"/> the item
+        /// is still accepted, unless its quantity is out of bounds.
+        /// </summary>
+        private async Task<bool> IsNewItemAcceptedAsync(NewCartItem newCartItem)
+        {
+            var validationErrors = await _cartValidatorRegistry.ValidateAsync(newCartItem, options => options.IncludeRuleSets(ValidationRuleSet));
+            if (validationErrors.Count == 0)
+            {
+                return true;
+            }
+
+            OperationValidationErrors.AddRange(validationErrors);
+
+            return newCartItem.IgnoreValidationErrors && IsNewItemQuantityAllowed(newCartItem, newCartItem.CartProduct?.Product);
+        }
+
+        /// <summary>
+        /// The quantity bounds hold on every add, even when other validation errors are ignored (wishlists, moves):
+        /// a line with a non-positive or excessive quantity is never stored.
+        /// </summary>
+        protected virtual bool IsNewItemQuantityAllowed(NewCartItem newCartItem, IEntity entity)
+        {
+            entity ??= new LineItem { ProductId = newCartItem.ProductId };
+
+            if (newCartItem.Quantity <= 0)
+            {
+                OperationValidationErrors.Add(CartErrorDescriber.ProductMinQuantityError(entity, newCartItem.Quantity, ModuleConstants.LineItemMinQuantity));
+                return false;
+            }
+
+            if (newCartItem.Quantity > ModuleConstants.LineItemQualityLimit)
+            {
+                OperationValidationErrors.Add(CartErrorDescriber.ProductQuantityLimitError(entity, ModuleConstants.LineItemQualityLimit));
+                return false;
+            }
+
+            return true;
+        }
+
         public virtual async Task<CartAggregate> AddItemAsync(NewCartItem newCartItem)
         {
             await AddItemAndReturnAsync(newCartItem);
@@ -369,18 +423,7 @@ namespace VirtoCommerce.XCart.Core
 
             EnsureCartExists();
 
-            var validationErrors = await _cartValidatorRegistry.ValidateAsync(newCartItem, options => options.IncludeRuleSets(ValidationRuleSet));
-            if (validationErrors.Count > 0)
-            {
-                OperationValidationErrors.AddRange(validationErrors);
-
-                if (!newCartItem.IgnoreValidationErrors)
-                {
-                    return null;
-                }
-            }
-
-            if (newCartItem.CartProduct == null)
+            if (!await IsNewItemAcceptedAsync(newCartItem) || newCartItem.CartProduct == null)
             {
                 return null;
             }
@@ -626,6 +669,12 @@ namespace VirtoCommerce.XCart.Core
             if (validationErrors.Count > 0)
             {
                 OperationValidationErrors.AddRange(validationErrors);
+
+                // special case of packs
+                if (IsQuantityChangeRejected(qtyAdjustment, validationErrors))
+                {
+                    return this;
+                }
             }
 
             var lineItem = Cart.Items.FirstOrDefault(i => i.Id == qtyAdjustment.LineItemId);
@@ -645,6 +694,15 @@ namespace VirtoCommerce.XCart.Core
             }
 
             return this;
+        }
+
+        protected virtual bool IsQuantityChangeRejected(ItemQtyAdjustment qtyAdjustment, IList<ValidationFailure> validationErrors)
+        {
+            // A non-positive quantity is a removal, never a stored quantity; read-only and gift lines keep theirs;
+            // a quantity above the line limit is never stored.
+            return qtyAdjustment.NewQuantity <= 0 ||
+                qtyAdjustment.NewQuantity > ModuleConstants.LineItemQualityLimit ||
+                validationErrors.Any(x => x.ErrorCode is "PRODUCT_PACK_SIZE_LIMIT" or "LINE_ITEM_IS_READ_ONLY");
         }
 
         public virtual Task<CartAggregate> ChangeItemCommentAsync(NewItemComment newItemComment)
@@ -804,6 +862,11 @@ namespace VirtoCommerce.XCart.Core
         {
             EnsureCartExists();
 
+            if (HasServerOwnedAmounts)
+            {
+                SetShipmentPrice(shipment, availRates);
+            }
+
             var validationContext = new ShipmentValidationContext
             {
                 Shipment = shipment,
@@ -890,6 +953,11 @@ namespace VirtoCommerce.XCart.Core
             };
             await _cartValidatorRegistry.ValidateAsync(validationContext, options => options.IncludeRuleSets(ValidationRuleSet).ThrowOnFailures());
 
+            if (HasServerOwnedAmounts)
+            {
+                SetPaymentPrice(payment, availPaymentMethods);
+            }
+
             payment.Currency ??= Cart.Currency;
             await RemoveExistingPaymentAsync(payment);
             if (payment.BillingAddress != null)
@@ -902,6 +970,73 @@ namespace VirtoCommerce.XCart.Core
             Cart.Payments.Add(payment);
 
             return this;
+        }
+
+        /// <summary>
+        /// Sets the shipment price from the matching shipping rate, or to zero when no shipping method is selected.
+        /// Without rates (cart merge) a shipment with a method keeps the price it already has.
+        /// </summary>
+        protected virtual void SetShipmentPrice(Shipment shipment, IEnumerable<ShippingRate> availRates)
+        {
+            if (string.IsNullOrEmpty(shipment.ShipmentMethodCode))
+            {
+                shipment.Price = 0;
+                shipment.DiscountAmount = 0;
+                return;
+            }
+
+            var shippingRate = availRates?.FirstOrDefault(x => shipment.ShipmentMethodCode.EqualsIgnoreCase(x.ShippingMethod?.Code) && shipment.ShipmentMethodOption.EqualsIgnoreCase(x.OptionName));
+            if (shippingRate != null)
+            {
+                shipment.Price = shippingRate.Rate;
+                shipment.DiscountAmount = shippingRate.DiscountAmount;
+            }
+        }
+
+        /// <summary>
+        /// Sets the payment price and currency from the matching payment method and the cart, or the price to zero
+        /// when no payment method is selected. Without methods (cart merge) a payment with a method keeps its price.
+        /// </summary>
+        protected virtual void SetPaymentPrice(Payment payment, IEnumerable<PaymentMethod> availPaymentMethods)
+        {
+            payment.Currency = Cart.Currency;
+
+            if (string.IsNullOrEmpty(payment.PaymentGatewayCode))
+            {
+                payment.Price = 0;
+                payment.DiscountAmount = 0;
+                return;
+            }
+
+            var paymentMethod = availPaymentMethods?.FirstOrDefault(x => payment.PaymentGatewayCode.EqualsIgnoreCase(x.Code));
+            if (paymentMethod != null)
+            {
+                payment.Price = paymentMethod.Price;
+                payment.DiscountAmount = paymentMethod.DiscountAmount;
+            }
+        }
+
+        /// <summary>
+        /// Payment amounts become the sums of the order payments, so together they equal the cart total:
+        /// each payment keeps its amount within what is left, and the last one covers the remainder.
+        /// </summary>
+        protected virtual void UpdatePaymentAmount()
+        {
+            if (!HasServerOwnedAmounts || Cart.Payments.IsNullOrEmpty())
+            {
+                return;
+            }
+
+            var remainder = Cart.Total;
+            var lastPayment = Cart.Payments.Last();
+
+            foreach (var payment in Cart.Payments.Where(x => x != lastPayment))
+            {
+                payment.Amount = Math.Clamp(payment.Amount, 0, Math.Max(remainder, 0));
+                remainder -= payment.Amount;
+            }
+
+            lastPayment.Amount = Math.Max(remainder, 0);
         }
 
         public virtual Task<CartAggregate> AddOrUpdateCartAddressByTypeAsync(CartModule.Core.Model.Address address)
@@ -1121,6 +1256,8 @@ namespace VirtoCommerce.XCart.Core
             }
 
             _cartTotalsCalculator.CalculateTotals(Cart);
+            UpdatePaymentAmount();
+
             return this;
         }
 
@@ -1365,8 +1502,15 @@ namespace VirtoCommerce.XCart.Core
 
             if (existingLineItem != null)
             {
-                var newQuantity = overrideQuantity ? newLineItem.Quantity : existingLineItem.Quantity + Math.Max(1, newLineItem.Quantity);
-                await InnerChangeItemQuantityAsync(existingLineItem, newQuantity, product);
+                var newQuantity = overrideQuantity ? newLineItem.Quantity : (long)existingLineItem.Quantity + Math.Max(1, newLineItem.Quantity);
+                if (newQuantity > ModuleConstants.LineItemQualityLimit)
+                {
+                    // The merged line would exceed the line limit: the existing line keeps its quantity.
+                    OperationValidationErrors.Add(CartErrorDescriber.ProductQuantityLimitError(existingLineItem, ModuleConstants.LineItemQualityLimit));
+                    return existingLineItem;
+                }
+
+                await InnerChangeItemQuantityAsync(existingLineItem, (int)newQuantity, product);
 
                 existingLineItem.FulfillmentCenterId = newLineItem.FulfillmentCenterId;
                 existingLineItem.FulfillmentCenterName = newLineItem.FulfillmentCenterName;

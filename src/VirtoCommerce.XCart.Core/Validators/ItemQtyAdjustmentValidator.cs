@@ -1,5 +1,6 @@
 using FluentValidation;
 using VirtoCommerce.CartModule.Core.Model;
+using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.XCart.Core.Models;
 using VirtoCommerce.XCart.Core.Specifications;
 
@@ -14,6 +15,15 @@ namespace VirtoCommerce.XCart.Core.Validators
             RuleFor(x => x.NewQuantity).GreaterThan(0);
             RuleFor(x => x.LineItemId).NotNull();
             RuleFor(x => x.CartProduct).NotNull();
+
+            // The line limit holds in every rule set, wishlists included.
+            RuleFor(x => x).Custom((qtyAdjust, context) =>
+            {
+                if (qtyAdjust.NewQuantity > ModuleConstants.LineItemQualityLimit)
+                {
+                    context.AddFailure(CartErrorDescriber.ProductQuantityLimitError((IEntity)qtyAdjust.LineItem ?? new LineItem { Id = qtyAdjust.LineItemId }, ModuleConstants.LineItemQualityLimit));
+                }
+            });
 
             RuleSet(ModuleConstants.ValidationRuleSets.Strict, () =>
             {
@@ -31,6 +41,11 @@ namespace VirtoCommerce.XCart.Core.Validators
                     if (qtyAdjust.CartProduct != null && !new ProductIsAvailableSpecification().IsSatisfiedBy(qtyAdjust.CartProduct, qtyAdjust.NewQuantity))
                     {
                         context.AddFailure(CartErrorDescriber.ProductQtyInsufficientError(qtyAdjust.CartProduct, qtyAdjust.NewQuantity, qtyAdjust.CartProduct.AvailableQuantity));
+                    }
+
+                    if (qtyAdjust.CartProduct?.Product != null && !AbstractTypeFactory<PackSizeLimitSpecification>.TryCreateInstance().IsSatisfiedBy(qtyAdjust.CartProduct, qtyAdjust.NewQuantity))
+                    {
+                        context.AddFailure(CartErrorDescriber.ProductPackSizeError((IEntity)qtyAdjust.LineItem ?? qtyAdjust.CartProduct.Product, qtyAdjust.NewQuantity, qtyAdjust.CartProduct.Product.PackSize));
                     }
 
                     var minQuantity = qtyAdjust.CartProduct?.Product?.MinQuantity;

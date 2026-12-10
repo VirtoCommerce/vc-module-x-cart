@@ -34,7 +34,9 @@ public class GetProductConfigurationQuery : Query<ProductConfigurationQueryRespo
         yield return Argument<NonNullGraphType<StringGraphType>>(nameof(ConfigurableProductId));
 
         yield return Argument<NonNullGraphType<StringGraphType>>(nameof(StoreId), description: "Store Id");
-        yield return Argument<StringGraphType>(nameof(UserId), description: "User Id");
+        var userIdArgument = Argument<StringGraphType>(nameof(UserId), description: "User Id");
+        userIdArgument.DeprecationReason = "Ignored: the prices are always those of the current user.";
+        yield return userIdArgument;
         yield return Argument<StringGraphType>(nameof(CultureName), description: "Currency code (\"USD\")");
         yield return Argument<StringGraphType>(nameof(CurrencyCode), description: "Culture name (\"en-US\")");
     }
@@ -44,7 +46,8 @@ public class GetProductConfigurationQuery : Query<ProductConfigurationQueryRespo
         ConfigurableProductId = context.GetArgument<string>(nameof(ConfigurableProductId));
 
         StoreId = context.GetArgument<string>(nameof(StoreId));
-        UserId = context.GetArgument<string>(nameof(UserId)) ?? context.GetCurrentUserId();
+        // Prices are personal: always the caller's, never those of a user named in the request.
+        UserId = context.GetCurrentUserId();
         OrganizationId = context.GetCurrentOrganizationId();
         CultureName = context.GetArgument<string>(nameof(CultureName));
         CurrencyCode = context.GetArgument<string>(nameof(CurrencyCode));

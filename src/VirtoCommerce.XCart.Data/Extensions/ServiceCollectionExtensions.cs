@@ -26,6 +26,7 @@ namespace VirtoCommerce.XCart.Data.Extensions
     {
         public static IServiceCollection AddXCart(this IServiceCollection services, IGraphQLBuilder graphQLBuilder)
         {
+            services.AddOptions<XCartOptions>().BindConfiguration(XCartOptions.SectionName);
             services.AddSingleton<IXCartMapper, XCartMapper>();
 
             services.AddSingleton<ScopedSchemaFactory<DataAssemblyMarker>>();
