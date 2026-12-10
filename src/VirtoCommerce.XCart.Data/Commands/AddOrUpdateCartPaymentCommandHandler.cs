@@ -1,10 +1,13 @@
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using VirtoCommerce.CartModule.Core.Model;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.XCart.Core;
 using VirtoCommerce.XCart.Core.Commands;
 using VirtoCommerce.XCart.Core.Commands.BaseCommands;
+using VirtoCommerce.XCart.Core.Extensions;
+using VirtoCommerce.XCart.Core.Models;
 using VirtoCommerce.XCart.Core.Services;
 
 namespace VirtoCommerce.XCart.Data.Commands
@@ -24,8 +27,10 @@ namespace VirtoCommerce.XCart.Data.Commands
             var cartAggregate = await GetOrCreateCartFromCommandAsync(request);
 
             var paymentId = request.Payment.Id?.Value ?? null;
-            var payment = cartAggregate.Cart.Payments.FirstOrDefault(s => paymentId != null && s.Id == paymentId);
-            payment = request.Payment.MapTo(payment);
+            var existingPayment = cartAggregate.Cart.Payments.FirstOrDefault(s => paymentId != null && s.Id == paymentId);
+            // The aggregate is shared through the cache: change a copy, which replaces the original only after validation.
+            var payment = request.Payment.MapTo(existingPayment?.CloneTyped());
+            ApplyClientAmountPolicy(request.Payment, payment, existingPayment, cartAggregate.ClientAmountPolicy);
 
             await cartAggregate.AddPaymentAsync(payment, await _cartAvailMethodService.GetAvailablePaymentMethodsAsync(cartAggregate));
 
@@ -36,6 +41,28 @@ namespace VirtoCommerce.XCart.Data.Commands
 
             cartAggregate = await SaveCartAsync(cartAggregate);
             return await GetCartById(cartAggregate.Cart.Id, request.CultureName);
+        }
+
+        /// <summary>
+        /// Keeps the server-owned amounts of the payment unless the application accepts client values.
+        /// </summary>
+        protected virtual void ApplyClientAmountPolicy(ExpCartPayment input, Payment payment, Payment existingPayment, ClientAmountPolicy policy)
+        {
+            if (policy == ClientAmountPolicy.Accept)
+            {
+                return;
+            }
+
+            if (policy == ClientAmountPolicy.Reject)
+            {
+                input.Price.ThrowIfSpecified(nameof(input.Price));
+                input.Amount.ThrowIfSpecified(nameof(input.Amount));
+                input.Currency.ThrowIfSpecified(nameof(input.Currency));
+            }
+
+            payment.Price = existingPayment?.Price ?? 0;
+            payment.Amount = existingPayment?.Amount ?? 0;
+            payment.Currency = existingPayment?.Currency;
         }
     }
 }

@@ -87,6 +87,12 @@ namespace VirtoCommerce.XCart.Core.Validators
             return result;
         }
 
+        public static CartValidationError ClientAmountNotAllowed(string fieldName)
+        {
+            var result = new CartValidationError(fieldName, null, $"The {fieldName} field is set by the server and cannot be specified", "CLIENT_AMOUNT_NOT_ALLOWED");
+            return result;
+        }
+
         public static CartValidationError ShipmentMethodUnavailable(IEntity entity, string shipmentMethodCode, string shipmentMethodOption)
         {
             var result = new CartValidationError(entity, $"The shipment method {shipmentMethodCode ?? "NULLShipmentMethodCode".ToUpper()} with {shipmentMethodOption ?? "NULLShipmentMethodOption".ToUpper()} unavailable", "SHIPMENT_METHOD_UNAVAILABLE");

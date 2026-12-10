@@ -131,27 +131,31 @@ namespace VirtoCommerce.XCart.Data.Commands
         protected static List<UpdateCartQuantityItem> CombineRequestItems(UpdateCartQuantityCommand request)
         {
             var result = new List<UpdateCartQuantityItem>();
+            // Keyed lookup: a linear scan per item made combining quadratic in the request size.
+            var resultByKey = new Dictionary<(string ProductId, string CurrencyCode), UpdateCartQuantityItem>();
 
-            foreach (var item in request.Items)
+            foreach (var item in request.Items ?? [])
             {
                 if (item.ItemCurrencyCode.IsNullOrEmpty())
                 {
                     item.ItemCurrencyCode = request.CurrencyCode;
                 }
 
-                var resultItem = result.FirstOrDefault(x => x.ProductId == item.ProductId && x.ItemCurrencyCode.EqualsIgnoreCase(item.ItemCurrencyCode));
-                if (resultItem != null)
+                var key = (item.ProductId, item.ItemCurrencyCode?.ToUpperInvariant());
+                if (resultByKey.TryGetValue(key, out var resultItem))
                 {
                     resultItem.Quantity += item.Quantity;
                 }
                 else
                 {
-                    result.Add(new UpdateCartQuantityItem
+                    resultItem = new UpdateCartQuantityItem
                     {
                         ProductId = item.ProductId,
                         Quantity = item.Quantity,
                         ItemCurrencyCode = item.ItemCurrencyCode,
-                    });
+                    };
+                    resultByKey.Add(key, resultItem);
+                    result.Add(resultItem);
                 }
             }
 

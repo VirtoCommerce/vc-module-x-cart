@@ -17,7 +17,15 @@ namespace VirtoCommerce.XCart.Data.Commands
 
         public virtual async Task<bool> Handle(RemoveCartCommand request, CancellationToken cancellationToken)
         {
-            await CartAggrRepository.RemoveCartAsync(request.CartId);
+            // Delete the cart the id resolves to, never the raw client string: a SQL comparison can match ids
+            // (e.g. with trailing spaces) that the authorized lookup did not.
+            var cart = await CartAggrRepository.GetCartByIdAsync(request.CartId, ["__none"]);
+            if (cart == null)
+            {
+                return false;
+            }
+
+            await CartAggrRepository.RemoveCartAsync(cart.Cart.Id);
 
             return true;
         }

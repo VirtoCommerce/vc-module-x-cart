@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
@@ -20,7 +22,13 @@ namespace VirtoCommerce.XCart.Data.Commands
         {
             var result = AbstractTypeFactory<BulkCartAggregateResult>.TryCreateInstance();
 
-            foreach (var listId in request.ListIds)
+            // Each list is loaded, recalculated and saved: repeating an id must not repeat that work.
+            var listIds = request.ListIds?
+                .Where(x => !string.IsNullOrEmpty(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList() ?? [];
+
+            foreach (var listId in listIds)
             {
                 var addWishlistItemCommand = new AddWishlistItemCommand
                 {

@@ -12,6 +12,7 @@ using VirtoCommerce.ShippingModule.Core.Services;
 using VirtoCommerce.XCart.Core;
 using VirtoCommerce.XCart.Core.Commands;
 using VirtoCommerce.XCart.Core.Commands.BaseCommands;
+using VirtoCommerce.XCart.Core.Extensions;
 using VirtoCommerce.XCart.Core.Models;
 using VirtoCommerce.XCart.Core.Services;
 using ModuleConstants = VirtoCommerce.ShippingModule.Core.ModuleConstants;
@@ -46,7 +47,9 @@ namespace VirtoCommerce.XCart.Data.Commands
             var existingShipment = cartAggregate.Cart.Shipments.FirstOrDefault(s => shipmentId != null && s.Id == shipmentId);
             var previousShipmentCode = existingShipment?.ShipmentMethodCode;
             var previousDeliveryAddressKey = existingShipment?.DeliveryAddress?.Key;
-            var shipment = request.Shipment.MapTo(existingShipment);
+            // The aggregate is shared through the cache: change a copy, which replaces the original only after validation.
+            var shipment = request.Shipment.MapTo(existingShipment?.CloneTyped());
+            ApplyClientAmountPolicy(request.Shipment, shipment, existingShipment, cartAggregate.ClientAmountPolicy);
 
             ClearAddressInfo(request, shipment, previousShipmentCode);
 
@@ -54,12 +57,15 @@ namespace VirtoCommerce.XCart.Data.Commands
             {
                 var preferenceKey = GeneratePreferenceKey(request, shipment, cartAggregate);
 
+                // The preferences are those of the cart owner, never of a user named in the request.
+                var customerId = cartAggregate.Cart.CustomerId;
+
                 if (request.Shipment.DeliveryAddress?.Value != null || request.Shipment.PickupLocationId?.Value != null)
                 {
-                    await SaveAddressToPreferencesAsync(request.UserId, preferenceKey, request.Shipment.DeliveryAddress?.Value, request.Shipment.PickupLocationId?.Value, cancellationToken);
+                    await SaveAddressToPreferencesAsync(customerId, preferenceKey, request.Shipment.DeliveryAddress?.Value, request.Shipment.PickupLocationId?.Value, cancellationToken);
                 }
 
-                await LoadAddressFromPreferencesAsync(request.UserId, preferenceKey, shipment, cartAggregate, cancellationToken);
+                await LoadAddressFromPreferencesAsync(customerId, preferenceKey, shipment, cartAggregate, cancellationToken);
             }
 
             if (existingShipment == null)
@@ -73,7 +79,7 @@ namespace VirtoCommerce.XCart.Data.Commands
             // between Shipment and DeliveryAddress. The incoming request Id/Key is ignored because
             // the domain model enforces a single address per shipment
             shipment.DeliveryAddress?.Key = previousDeliveryAddressKey;
-            await cartAggregate.AddShipmentAsync(shipment, await _cartAvailMethodService.GetAvailableShippingRatesAsync(cartAggregate));
+            await cartAggregate.AddShipmentAsync(shipment, await GetAvailableShippingRatesAsync(cartAggregate, shipment, existingShipment));
 
             if (!request.Shipment.DynamicProperties.IsNullOrEmpty())
             {
@@ -82,6 +88,53 @@ namespace VirtoCommerce.XCart.Data.Commands
 
             cartAggregate = await SaveCartAsync(cartAggregate);
             return await GetCartById(cartAggregate.Cart.Id, request.CultureName);
+        }
+
+        /// <summary>
+        /// Evaluates the shipping rates for the cart as it will be saved: the changed shipment (delivery address, method)
+        /// takes the place of the existing one while the rates are calculated, then the cart is restored.
+        /// </summary>
+        protected virtual async Task<IEnumerable<ShippingRate>> GetAvailableShippingRatesAsync(CartAggregate cartAggregate, Shipment shipment, Shipment existingShipment)
+        {
+            var cart = cartAggregate.Cart;
+            var savedShipments = cart.Shipments;
+
+            // The changed shipment keeps the position of the one it replaces: the first shipment is the primary one.
+            var candidateShipments = savedShipments.Select(x => x == existingShipment ? shipment : x).ToList();
+            if (existingShipment == null || !savedShipments.Contains(existingShipment))
+            {
+                candidateShipments.Add(shipment);
+            }
+
+            cart.Shipments = candidateShipments;
+            try
+            {
+                return await _cartAvailMethodService.GetAvailableShippingRatesAsync(cartAggregate);
+            }
+            finally
+            {
+                cart.Shipments = savedShipments;
+            }
+        }
+
+        /// <summary>
+        /// Keeps the server-owned amounts of the shipment unless the application accepts client values.
+        /// </summary>
+        protected virtual void ApplyClientAmountPolicy(ExpCartShipment input, Shipment shipment, Shipment existingShipment, ClientAmountPolicy policy)
+        {
+            if (policy == ClientAmountPolicy.Accept)
+            {
+                return;
+            }
+
+            if (policy == ClientAmountPolicy.Reject)
+            {
+                input.Price.ThrowIfSpecified(nameof(input.Price));
+                input.Currency.ThrowIfSpecified(nameof(input.Currency));
+            }
+
+            shipment.Price = existingShipment?.Price ?? 0;
+            shipment.Currency = existingShipment?.Currency;
         }
 
         protected virtual Task InitializeNewShipmentAsync(

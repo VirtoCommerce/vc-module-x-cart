@@ -14,6 +14,9 @@ using VirtoCommerce.XCart.Core.Services;
 using VirtoCommerce.XCart.Data.Authorization;
 using VirtoCommerce.XCart.Data.Schemas;
 
+using VirtoCommerce.XCart.Data.Extensions;
+using XCartSettings = VirtoCommerce.XCart.Core.ModuleConstants.Settings.General;
+
 namespace VirtoCommerce.XCart.Data.Commands;
 
 public class MoveFromSavedForLaterItemsCommandBuilder(IAuthorizationService authorizationService, ICartAggregateRepository cartRepository, IDistributedLock distributedLock)
@@ -40,6 +43,7 @@ public class MoveFromSavedForLaterItemsCommandBuilder(IAuthorizationService auth
     protected override async Task BeforeMediatorSend(IResolveFieldContext<object> context, MoveFromSavedForLaterItemsCommand request)
     {
         await base.BeforeMediatorSend(context, request);
+        await context.EnsureRequestSizeAsync(request.LineItemIds, XCartSettings.MaxItemsPerRequest);
 
         if (!context.IsAuthenticated())
         {

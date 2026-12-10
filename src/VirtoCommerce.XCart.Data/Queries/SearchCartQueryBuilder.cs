@@ -12,6 +12,7 @@ using VirtoCommerce.XCart.Core.Models;
 using VirtoCommerce.XCart.Core.Queries;
 using VirtoCommerce.XCart.Core.Schemas;
 using VirtoCommerce.XCart.Data.Authorization;
+using VirtoCommerce.XCart.Data.Extensions;
 
 namespace VirtoCommerce.XCart.Data.Queries
 {
@@ -45,6 +46,9 @@ namespace VirtoCommerce.XCart.Data.Queries
         protected override async Task BeforeMediatorSend(IResolveFieldContext<object> context, SearchCartQuery request)
         {
             context.CopyArgumentsToUserContext();
+
+            request.Skip = Math.Max(0, request.Skip);
+            request.Take = await context.ClampPageSizeAsync(request.Take);
 
             var allCurrencies = await _currencyService.GetAllCurrenciesAsync();
             //Store all currencies in the user context for future resolve in the schema types

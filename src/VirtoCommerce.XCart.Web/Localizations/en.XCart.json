@@ -9,6 +9,18 @@
     "XPurchase.IsSelectedForCheckout": {
       "title": "Default \"Selected for checkout\" state (xAPI)",
       "description": "For new line items and gifts. This setting is store level"
+    },
+    "XCart.Limits.MaxItemsPerRequest": {
+      "title": "Maximum items per cart request (xAPI)",
+      "description": "The most items one cart mutation accepts (add items, bulk add, update quantities, update list items). Larger requests are rejected"
+    },
+    "XCart.Limits.MaxListsPerRequest": {
+      "title": "Maximum lists per request (xAPI)",
+      "description": "The most lists one request may add an item to. Larger requests are rejected"
+    },
+    "XCart.Limits.MaxSearchPageSize": {
+      "title": "Maximum page size of cart and list searches (xAPI)",
+      "description": "Larger page sizes requested for carts and wishlists are reduced to this value"
     }
   }
 }

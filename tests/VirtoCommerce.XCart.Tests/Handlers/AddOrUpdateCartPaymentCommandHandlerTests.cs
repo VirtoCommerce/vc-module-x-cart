@@ -26,6 +26,8 @@ namespace VirtoCommerce.XCart.Tests.Handlers
             var payment = _fixture.Create<ExpCartPayment>();
 
             var cartAggregate = GetValidCartAggregate();
+            // Client amounts are kept only when the application allows them.
+            cartAggregate.ClientAmountPolicy = ClientAmountPolicy.Accept;
             cartAggregate.Cart.Payments.Clear();
 
             var cartAggregateRepositoryMock = new Mock<ICartAggregateRepository>();

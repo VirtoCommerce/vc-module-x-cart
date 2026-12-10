@@ -10,6 +10,7 @@ using GraphQL.Execution;
 using GraphQL.Types;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Moq;
 using VirtoCommerce.CartModule.Core.Model;
 using VirtoCommerce.CartModule.Core.Services;
@@ -162,7 +163,11 @@ namespace VirtoCommerce.XCart.Tests.Schemas
         // The real cart-access rules decide; only the platform's authorization plumbing is stubbed.
         private static IAuthorizationService CartAccessAuthorizationService()
         {
-            var handler = new CanAccessCartAuthorizationHandler(() => null, Mock.Of<IShoppingCartService>(), Mock.Of<ICartSharingService>());
+            // No account exists for any customer here, so a cart flagged anonymous is a guest cart.
+            var handler = new CanAccessCartAuthorizationHandler(
+                () => new Mock<UserManager<ApplicationUser>>(Mock.Of<IUserStore<ApplicationUser>>(), null, null, null, null, null, null, null, null).Object,
+                Mock.Of<IShoppingCartService>(),
+                Mock.Of<ICartSharingService>());
 
             var authorizationService = new Mock<IAuthorizationService>();
             authorizationService
