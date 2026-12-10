@@ -9,12 +9,14 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="FluentValidation" Version="12.1.1" />
+    <!-- Transitive override: Microsoft.IdentityModel.Tokens 8.x pulls Microsoft.Bcl.Cryptography 10.0.2 (GHSA-jhxf-6qff-p2jg, fixed in 10.0.16). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="VirtoCommerce.CartModule.Core" Version="3.1015.0" />
     <PackageReference Include="VirtoCommerce.CatalogModule.Core" Version="3.1048.0" />
     <PackageReference Include="VirtoCommerce.FileExperienceApi.Core" Version="3.1009.0" />
     <PackageReference Include="VirtoCommerce.InventoryModule.Core" Version="3.1010.0" />
     <PackageReference Include="VirtoCommerce.MarketingModule.Core" Version="3.1009.0" />
-    <PackageReference Include="VirtoCommerce.PaymentModule.Core" Version="3.1010.0" />
+    <PackageReference Include="VirtoCommerce.PaymentModule.Core" Version="3.1011.0-alpha.325-vcst-6507" />
     <PackageReference Include="VirtoCommerce.PricingModule.Core" Version="3.1008.0" />
     <PackageReference Include="VirtoCommerce.ShippingModule.Core" Version="3.1009.0" />
     <PackageReference Include="VirtoCommerce.Xapi.Core" Version="3.1031.0" />
