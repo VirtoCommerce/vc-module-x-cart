@@ -3,9 +3,9 @@
   <id>VirtoCommerce.XCart</id>
   <version>3.1052.0</version>
   <version-tag></version-tag>
-  <platformVersion>3.1097.0</platformVersion>
+  <platformVersion>3.1107.0</platformVersion>
   <dependencies>
-    <dependency id="VirtoCommerce.Cart" version="3.1015.0" />
+    <dependency id="VirtoCommerce.Cart" version="3.1020.0-alpha.842-vcst-6824" />
     <dependency id="VirtoCommerce.Catalog" version="3.1048.0" />
     <dependency id="VirtoCommerce.FileExperienceApi" version="3.1009.0" />
     <dependency id="VirtoCommerce.Inventory" version="3.1010.0" />
@@ -13,7 +13,7 @@
     <dependency id="VirtoCommerce.Payment" version="3.1010.0" />
     <dependency id="VirtoCommerce.Pricing" version="3.1008.0" />
     <dependency id="VirtoCommerce.Shipping" version="3.1009.0" />
-    <dependency id="VirtoCommerce.Xapi" version="3.1031.0" />
+    <dependency id="VirtoCommerce.Xapi" version="3.1036.0-alpha.246-vcst-6824" />
     <dependency id="VirtoCommerce.XCatalog" version="3.1025.0" />
   </dependencies>
 
