@@ -10,6 +10,7 @@ using VirtoCommerce.XCart.Core;
 using VirtoCommerce.XCart.Core.Models;
 using Xunit;
 using static VirtoCommerce.CatalogModule.Core.ModuleConstants;
+using ProductPrice = VirtoCommerce.Xapi.Core.Models.ProductPrice;
 
 namespace VirtoCommerce.XCart.Tests.Aggregates
 {
@@ -29,7 +30,7 @@ namespace VirtoCommerce.XCart.Tests.Aggregates
         {
             _container = new TestableContainer
             {
-                Currency = new Currency(new Language("en-US"), "USD"),
+                Currency = new Currency(new Language("en-US"), "USD") { RoundingPolicy = new DefaultMoneyRoundingPolicy() },
                 CultureName = "en-US",
             };
         }
@@ -148,6 +149,45 @@ namespace VirtoCommerce.XCart.Tests.Aggregates
         }
 
         [Fact]
+        public void CreateConfiguredLineItem_ProductSections_OptionsPriceIsPriceWithoutConfigurableProduct()
+        {
+            var container = new ConfiguredLineItemContainer
+            {
+                Currency = _container.Currency,
+                CultureName = "en-US",
+                Store = new Store { Id = "store-1" },
+                ConfigurableProduct = NewPricedCartProduct("configurable", 100m, 90m),
+            };
+
+            container.AddProductSectionLineItem(NewPricedCartProduct("color", 20m, 15m), new ProductConfigurationSection
+            {
+                SectionId = "sec-color",
+                SectionName = "Color",
+                Type = ConfigurationSectionTypeProduct,
+                Option = new ConfigurableProductOption { ProductId = "color", Quantity = 2 },
+            });
+            container.AddProductSectionLineItem(NewPricedCartProduct("size", 12m, 12m), new ProductConfigurationSection
+            {
+                SectionId = "sec-size",
+                SectionName = "Size",
+                Type = ConfigurationSectionTypeProduct,
+                Option = new ConfigurableProductOption { ProductId = "size", Quantity = 3 },
+            });
+            container.AddProductSectionLineItem(NewPricedCartProduct("gift-wrap", 50m, 40m), new ProductConfigurationSection
+            {
+                SectionId = "sec-gift-wrap",
+                SectionName = "Gift wrap",
+                Type = ConfigurationSectionTypeProduct,
+                Option = new ConfigurableProductOption { ProductId = "gift-wrap", SelectedForCheckout = false },
+            });
+
+            var result = container.CreateConfiguredLineItem(1);
+
+            result.OptionsPrice.Should().Be(result.Item.SalePrice - 90m);
+            result.OptionsPrice.Should().Be(66m);
+        }
+
+        [Fact]
         public void AddProductSectionLineItem_CreationPath_StagesSectionAndCartProduct()
         {
             var configurationSection = new ProductConfigurationSection { SectionId = "sec-product", SectionName = "Color", Type = ConfigurationSectionTypeProduct };
@@ -191,6 +231,21 @@ namespace VirtoCommerce.XCart.Tests.Aggregates
             };
 
             return new CartProduct(catalogProduct);
+        }
+
+        private CartProduct NewPricedCartProduct(string id, decimal listPrice, decimal salePrice)
+        {
+            var currency = _container.Currency;
+
+            return new CartProduct(new CatalogProduct { Id = id, Code = id })
+            {
+                Price = new ProductPrice(currency)
+                {
+                    ListPrice = new Money(listPrice, currency),
+                    SalePrice = new Money(salePrice, currency),
+                    DiscountAmount = new Money(listPrice - salePrice, currency),
+                },
+            };
         }
 
         /// <summary>
