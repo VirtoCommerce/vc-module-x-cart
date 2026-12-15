@@ -3,7 +3,7 @@
   <id>VirtoCommerce.XCart</id>
   <version>3.1052.0</version>
   <version-tag></version-tag>
-  <platformVersion>3.1097.0</platformVersion>
+  <platformVersion>3.1112.0</platformVersion>
   <dependencies>
     <dependency id="VirtoCommerce.Cart" version="3.1015.0" />
     <dependency id="VirtoCommerce.Catalog" version="3.1048.0" />
