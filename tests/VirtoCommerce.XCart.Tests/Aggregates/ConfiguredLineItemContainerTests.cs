@@ -151,29 +151,30 @@ namespace VirtoCommerce.XCart.Tests.Aggregates
         [Fact]
         public void CreateConfiguredLineItem_ProductSections_OptionsPriceIsPriceWithoutConfigurableProduct()
         {
+            var currency = _container.Currency;
             var container = new ConfiguredLineItemContainer
             {
-                Currency = _container.Currency,
+                Currency = currency,
                 CultureName = "en-US",
                 Store = new Store { Id = "store-1" },
-                ConfigurableProduct = NewPricedCartProduct("configurable", 100m, 90m),
+                ConfigurableProduct = NewPricedCartProduct(currency, "configurable", 100m, 90m),
             };
 
-            container.AddProductSectionLineItem(NewPricedCartProduct("color", 20m, 15m), new ProductConfigurationSection
+            container.AddProductSectionLineItem(NewPricedCartProduct(currency, "color", 20m, 15m), new ProductConfigurationSection
             {
                 SectionId = "sec-color",
                 SectionName = "Color",
                 Type = ConfigurationSectionTypeProduct,
                 Option = new ConfigurableProductOption { ProductId = "color", Quantity = 2 },
             });
-            container.AddProductSectionLineItem(NewPricedCartProduct("size", 12m, 12m), new ProductConfigurationSection
+            container.AddProductSectionLineItem(NewPricedCartProduct(currency, "size", 12m, 12m), new ProductConfigurationSection
             {
                 SectionId = "sec-size",
                 SectionName = "Size",
                 Type = ConfigurationSectionTypeProduct,
                 Option = new ConfigurableProductOption { ProductId = "size", Quantity = 3 },
             });
-            container.AddProductSectionLineItem(NewPricedCartProduct("gift-wrap", 50m, 40m), new ProductConfigurationSection
+            container.AddProductSectionLineItem(NewPricedCartProduct(currency, "gift-wrap", 50m, 40m), new ProductConfigurationSection
             {
                 SectionId = "sec-gift-wrap",
                 SectionName = "Gift wrap",
@@ -233,10 +234,8 @@ namespace VirtoCommerce.XCart.Tests.Aggregates
             return new CartProduct(catalogProduct);
         }
 
-        private CartProduct NewPricedCartProduct(string id, decimal listPrice, decimal salePrice)
+        private static CartProduct NewPricedCartProduct(Currency currency, string id, decimal listPrice, decimal salePrice)
         {
-            var currency = _container.Currency;
-
             return new CartProduct(new CatalogProduct { Id = id, Code = id })
             {
                 Price = new ProductPrice(currency)
