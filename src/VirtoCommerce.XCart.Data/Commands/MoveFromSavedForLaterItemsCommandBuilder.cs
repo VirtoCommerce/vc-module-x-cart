@@ -13,11 +13,10 @@ using VirtoCommerce.XCart.Core.Commands;
 using VirtoCommerce.XCart.Core.Schemas;
 using VirtoCommerce.XCart.Core.Services;
 using VirtoCommerce.XCart.Data.Authorization;
-using VirtoCommerce.XCart.Data.Schemas;
-
 using VirtoCommerce.XCart.Data.Extensions;
-using XCartSettings = VirtoCommerce.XCart.Core.ModuleConstants.Settings.General;
+using VirtoCommerce.XCart.Data.Schemas;
 using static VirtoCommerce.XCart.Core.ModuleConstants;
+using XCartSettings = VirtoCommerce.XCart.Core.ModuleConstants.Settings.General;
 
 namespace VirtoCommerce.XCart.Data.Commands;
 
