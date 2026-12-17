@@ -17,8 +17,6 @@ using VirtoCommerce.Xapi.Core.Infrastructure;
 using VirtoCommerce.XCart.Core.Models;
 using VirtoCommerce.XCart.Core.Queries;
 using VirtoCommerce.XCatalog.Core.Authorization;
-using VirtoCommerce.XCatalog.Core.Models;
-using VirtoCommerce.XCatalog.Core.Queries;
 using VirtoCommerce.XCatalog.Data.Queries;
 using Xunit;
 using StoreSetting = VirtoCommerce.StoreModule.Core.ModuleConstants.Settings.General;
@@ -30,84 +28,65 @@ namespace VirtoCommerce.XCart.Tests.Queries
         private const string StoreId = "store";
 
         [Fact]
-        public async Task Resolve_AnonymousUserAndStoreDisallowingAnonymousUsers_ThrowsUnauthorizedWithoutSendingAnyQuery()
+        public async Task Resolve_AnonymousUserAndStoreDisallowingAnonymousUsers_ThrowsUnauthorizedWithoutSendingTheQuery()
         {
-            var mediator = CreateMediator(productVisible: true);
+            var mediator = CreateMediator();
             var sut = CreateBuilder(CreateStore(allowAnonymousUsers: false));
             var context = CreateContext(mediator.Object, authenticated: false, StoreId);
 
             var exception = await Assert.ThrowsAnyAsync<ExecutionError>(() => sut.InvokeResolve(context));
 
             exception.Code.Should().Be("Unauthorized");
-            VerifyProductsLoaded(mediator, Times.Never());
             VerifyConfigurationQuerySent(mediator, Times.Never());
         }
 
         [Fact]
-        public async Task Resolve_AnonymousUserAndUnknownStore_ThrowsUnauthorizedWithoutSendingAnyQuery()
+        public async Task Resolve_AnonymousUserAndUnknownStore_ThrowsUnauthorizedWithoutSendingTheQuery()
         {
-            var mediator = CreateMediator(productVisible: true);
+            var mediator = CreateMediator();
             var sut = CreateBuilder(store: null);
             var context = CreateContext(mediator.Object, authenticated: false, "unknown-store");
 
             var exception = await Assert.ThrowsAnyAsync<ExecutionError>(() => sut.InvokeResolve(context));
 
             exception.Code.Should().Be("Unauthorized");
-            VerifyProductsLoaded(mediator, Times.Never());
             VerifyConfigurationQuerySent(mediator, Times.Never());
         }
 
         [Fact]
-        public async Task Resolve_SignedInUserAndUnknownStore_ReturnsEmptyResponseWithoutSendingAnyQuery()
+        public async Task Resolve_SignedInUserAndUnknownStore_ReturnsEmptyResponseWithoutSendingTheQuery()
         {
-            var mediator = CreateMediator(productVisible: true);
+            var mediator = CreateMediator();
             var sut = CreateBuilder(store: null);
             var context = CreateContext(mediator.Object, authenticated: true, "unknown-store");
 
             var (_, response) = await sut.InvokeResolve(context);
 
             response.ConfigurationSections.Should().BeEmpty();
-            VerifyProductsLoaded(mediator, Times.Never());
             VerifyConfigurationQuerySent(mediator, Times.Never());
         }
 
         [Fact]
-        public async Task Resolve_SignedInUserAndProductNotVisibleInStore_ReturnsEmptyResponseWithoutSendingTheConfigurationQuery()
+        public async Task Resolve_SignedInUserAndStoreDisallowingAnonymousUsers_SendsTheQuery()
         {
-            var mediator = CreateMediator(productVisible: false);
-            var sut = CreateBuilder(CreateStore(allowAnonymousUsers: false));
-            var context = CreateContext(mediator.Object, authenticated: true, StoreId);
-
-            var (_, response) = await sut.InvokeResolve(context);
-
-            response.ConfigurationSections.Should().BeEmpty();
-            VerifyProductsLoaded(mediator, Times.Once());
-            VerifyConfigurationQuerySent(mediator, Times.Never());
-        }
-
-        [Fact]
-        public async Task Resolve_SignedInUserAndProductVisibleInStore_SendsTheConfigurationQuery()
-        {
-            var mediator = CreateMediator(productVisible: true);
+            var mediator = CreateMediator();
             var sut = CreateBuilder(CreateStore(allowAnonymousUsers: false));
             var context = CreateContext(mediator.Object, authenticated: true, StoreId);
 
             await sut.InvokeResolve(context);
 
-            VerifyProductsLoaded(mediator, Times.Once());
             VerifyConfigurationQuerySent(mediator, Times.Once());
         }
 
         [Fact]
-        public async Task Resolve_AnonymousUserAndStoreAllowingAnonymousUsersAndProductVisible_SendsTheConfigurationQuery()
+        public async Task Resolve_AnonymousUserAndStoreAllowingAnonymousUsers_SendsTheQuery()
         {
-            var mediator = CreateMediator(productVisible: true);
+            var mediator = CreateMediator();
             var sut = CreateBuilder(CreateStore(allowAnonymousUsers: true));
             var context = CreateContext(mediator.Object, authenticated: false, StoreId);
 
             await sut.InvokeResolve(context);
 
-            VerifyProductsLoaded(mediator, Times.Once());
             VerifyConfigurationQuerySent(mediator, Times.Once());
         }
 
@@ -126,24 +105,14 @@ namespace VirtoCommerce.XCart.Tests.Queries
             };
         }
 
-        private static Mock<IMediator> CreateMediator(bool productVisible)
+        private static Mock<IMediator> CreateMediator()
         {
-            var products = productVisible ? new List<ExpProduct> { new ExpProduct() } : [];
-
             var mediator = new Mock<IMediator>(MockBehavior.Strict);
-            mediator
-                .Setup(x => x.Send(It.IsAny<IRequest<LoadProductResponse>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new LoadProductResponse(products));
             mediator
                 .Setup(x => x.Send(It.IsAny<IRequest<ProductConfigurationQueryResponse>>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new ProductConfigurationQueryResponse());
 
             return mediator;
-        }
-
-        private static void VerifyProductsLoaded(Mock<IMediator> mediator, Times times)
-        {
-            mediator.Verify(x => x.Send(It.IsAny<IRequest<LoadProductResponse>>(), It.IsAny<CancellationToken>()), times);
         }
 
         private static void VerifyConfigurationQuerySent(Mock<IMediator> mediator, Times times)

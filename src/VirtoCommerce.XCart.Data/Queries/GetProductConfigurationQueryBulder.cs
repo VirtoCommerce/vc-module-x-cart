@@ -13,7 +13,6 @@ using VirtoCommerce.XCart.Core.Models;
 using VirtoCommerce.XCart.Core.Queries;
 using VirtoCommerce.XCart.Core.Schemas;
 using VirtoCommerce.XCatalog.Core.Authorization;
-using VirtoCommerce.XCatalog.Core.Queries;
 
 namespace VirtoCommerce.XCatalog.Data.Queries;
 
@@ -66,32 +65,13 @@ public class GetProductConfigurationQueryBuilder : QueryBuilder<GetProductConfig
         await Authorize(context, request.Store, new CanAccessStoreAuthorizationRequirement());
     }
 
-    protected override async Task<ProductConfigurationQueryResponse> GetResponseAsync(IResolveFieldContext<object> context, GetProductConfigurationQuery request)
+    protected override Task<ProductConfigurationQueryResponse> GetResponseAsync(IResolveFieldContext<object> context, GetProductConfigurationQuery request)
     {
-        if (request.Store is null || !await IsProductVisibleInStore(context, request))
+        if (request.Store is null)
         {
-            return AbstractTypeFactory<ProductConfigurationQueryResponse>.TryCreateInstance();
+            return Task.FromResult(AbstractTypeFactory<ProductConfigurationQueryResponse>.TryCreateInstance());
         }
 
-        return await base.GetResponseAsync(context, request);
-    }
-
-    private static async Task<bool> IsProductVisibleInStore(IResolveFieldContext<object> context, GetProductConfigurationQuery request)
-    {
-        var productsQuery = new LoadProductsQuery
-        {
-            StoreId = request.StoreId,
-            ObjectIds = [request.ConfigurableProductId],
-            UserId = request.UserId,
-            OrganizationId = request.OrganizationId,
-            CurrencyCode = request.CurrencyCode,
-            CultureName = request.CultureName,
-            IncludeFields = ["id"],
-            EvaluatePromotions = false,
-        };
-
-        var response = await context.GetMediator().Send(productsQuery);
-
-        return response.Products.Count > 0;
+        return base.GetResponseAsync(context, request);
     }
 }
