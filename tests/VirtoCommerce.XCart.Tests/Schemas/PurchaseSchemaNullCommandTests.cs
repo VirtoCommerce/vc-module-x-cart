@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
@@ -23,12 +22,11 @@ namespace VirtoCommerce.XCart.Tests.Schemas
 {
     public class PurchaseSchemaNullCommandTests
     {
-        public static IEnumerable<object[]> CommandFieldNames()
+        public static TheoryData<string> CommandFieldNames()
         {
-            return BuildSchema().Mutation.Fields
+            return new TheoryData<string>(BuildSchema().Mutation.Fields
                 .Where(x => x.Arguments?.Find(SchemaConstants.CommandName) != null)
-                .Select(x => new object[] { x.Name })
-                .ToList();
+                .Select(x => x.Name));
         }
 
         [Theory]
@@ -50,7 +48,7 @@ namespace VirtoCommerce.XCart.Tests.Schemas
             error.Which.Code.Should().Be(Constants.ValidationErrorCode);
         }
 
-        private static ISchema BuildSchema()
+        private static Schema BuildSchema()
         {
             var purchaseSchema = new PurchaseSchema(
                 new Mock<IAuthorizationService>(MockBehavior.Strict).Object,
