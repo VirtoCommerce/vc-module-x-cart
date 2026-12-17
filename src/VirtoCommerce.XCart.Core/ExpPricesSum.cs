@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using VirtoCommerce.CoreModule.Core.Currency;
+using VirtoCommerce.XCart.Core.Models;
 
 namespace VirtoCommerce.XCart.Core
 {
@@ -12,5 +13,7 @@ namespace VirtoCommerce.XCart.Core
         public Currency Currency { get; set; }
 
         public IList<ExpPricesSumItem> Items { get; set; } = new List<ExpPricesSumItem>();
+
+        public IList<CartValidationError> ValidationErrors { get; set; } = new List<CartValidationError>();
     }
 }

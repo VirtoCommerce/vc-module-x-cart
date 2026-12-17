@@ -5,103 +5,202 @@ using System.Threading.Tasks;
 using FluentAssertions;
 using Moq;
 using VirtoCommerce.CartModule.Core.Model;
+using VirtoCommerce.CatalogModule.Core.Model;
 using VirtoCommerce.CoreModule.Core.Currency;
+using VirtoCommerce.MarketingModule.Core.Model.Promotions;
+using VirtoCommerce.Platform.Core.Settings;
+using VirtoCommerce.PricingModule.Core.Model;
+using VirtoCommerce.StoreModule.Core.Model;
 using VirtoCommerce.XCart.Core;
 using VirtoCommerce.XCart.Core.Models;
 using VirtoCommerce.XCart.Core.Queries;
 using VirtoCommerce.XCart.Core.Services;
 using VirtoCommerce.XCart.Data.Queries;
+using VirtoCommerce.XCart.Tests.Helpers;
 using Xunit;
+using XCartSetting = VirtoCommerce.XCart.Core.ModuleConstants.Settings.General;
 
 namespace VirtoCommerce.XCart.Tests.Handlers
 {
-    public class GetPricesSumQueryHandlerTests
+    public class GetPricesSumQueryHandlerTests : XCartMoqHelper
     {
+        private const string ProductId = "prod-1";
+
         private readonly Mock<ICartAggregateRepository> _cartAggregateRepositoryMock = new();
 
+        public GetPricesSumQueryHandlerTests()
+        {
+            _mapperMock
+                .Setup(x => x.ToLineItem(It.IsAny<CartProduct>(), It.IsAny<CartMappingContext>()))
+                .Returns<CartProduct, CartMappingContext>((cartProduct, _) => new LineItem { ProductId = cartProduct.Id });
+        }
+
         [Fact]
-        public async Task Handle_ProductsPricesSum_PricesTheItemsInANewCartOfTheCaller()
+        public async Task Handle_ProductsPricesSum_PricesTheQuantityAtItsTier()
         {
             // Arrange
-            var currency = new Currency { Code = "USD" };
-            var pricedLine = new LineItem { ProductId = "prod-1", Quantity = 10, ListPrice = 25m, SalePrice = 20m, PlacedPrice = 18m, ExtendedPrice = 180m, ListTotal = 250m, IsDiscountAmountRounded = true };
-            var cartAggregateMock = CreateCartAggregate(currency, new ShoppingCart { Items = [pricedLine], Total = 180m, DiscountAmount = 20m });
+            var currency = GetCurrency();
+            SetupProducts(CreateProduct(currency));
+            var tempCart = SetupTempCart(currency);
 
             ShoppingCart pricedCart = null;
             _cartAggregateRepositoryMock
                 .Setup(x => x.GetCartForShoppingCartAsync(It.IsAny<ShoppingCart>(), It.IsAny<string>()))
                 .Callback((ShoppingCart cart, string _) => pricedCart = cart)
-                .ReturnsAsync(cartAggregateMock.Object);
+                .ReturnsAsync(tempCart);
 
-            ICollection<NewCartItem> addedItems = null;
-            cartAggregateMock
-                .Setup(x => x.AddItemsAsync(It.IsAny<ICollection<NewCartItem>>()))
-                .Callback((ICollection<NewCartItem> items) => addedItems = items)
-                .ReturnsAsync(cartAggregateMock.Object);
+            // Act
+            var result = await Handle(new NewCartItem(ProductId, 10));
 
-            var request = new GetProductsPricesSumQuery
-            {
-                StoreId = "store-1",
-                UserId = "caller-user",
-                CurrencyCode = "USD",
-                Items = [new NewCartItem("prod-1", 10)],
-            };
+            // Assert
+            pricedCart.CustomerId.Should().Be("caller-user");
+            result.Total.Should().Be(80m);
+            result.ValidationErrors.Should().BeEmpty();
+            var item = result.Items.Should().ContainSingle().Subject;
+            item.ProductId.Should().Be(ProductId);
+            item.Quantity.Should().Be(10);
+            item.ListPrice.Should().Be(8m);
+            item.ExtendedPrice.Should().Be(80m);
+            item.Currency.Should().Be(currency);
+        }
+
+        [Fact]
+        public async Task Handle_ProductsPricesSum_StoreUnselectsNewItems_StillTotalsAndEvaluatesPromotions()
+        {
+            // Arrange
+            var currency = GetCurrency();
+            SetupProducts(CreateProduct(currency));
+            var tempCart = SetupTempCart(currency);
+            var store = new Store { Settings = [new ObjectSettingEntry(XCartSetting.IsSelectedForCheckout) { Value = false }] };
+            tempCart.GrabCart(tempCart.Cart, store, GetMember(), currency);
+
+            // Act
+            var result = await Handle(new NewCartItem(ProductId, 10));
+
+            // Assert
+            result.Total.Should().Be(80m);
+            _marketingPromoEvaluatorMock.Verify(x => x.EvaluatePromotionAsync(It.IsAny<PromotionEvaluationContext>()), Times.Once());
+        }
+
+        [Fact]
+        public async Task Handle_ProductsPricesSum_ProductsTheCartRefuses_AreNotPricedAndReturnErrors()
+        {
+            // Arrange
+            var currency = GetCurrency();
+            SetupProducts(CreateProduct(currency, isBuyable: false));
+            SetupTempCart(currency);
+
+            // Act
+            var result = await Handle(new NewCartItem(ProductId, 10), new NewCartItem("unknown-product", 1));
+
+            // Assert
+            result.Total.Should().Be(0m);
+            result.Items.Should().BeEmpty();
+            result.ValidationErrors.Select(x => x.ObjectId).Should().BeEquivalentTo(ProductId, "unknown-product");
+        }
+
+        [Fact]
+        public async Task Handle_ProductsPricesSumWithoutItems_ReturnsZeroInTheRequestedCurrency()
+        {
+            // Arrange
+            var currency = GetCurrency();
+            SetupTempCart(currency);
+
+            // Act
+            var result = await Handle();
+
+            // Assert
+            result.Total.Should().Be(0m);
+            result.Currency.Should().Be(currency);
+            result.Items.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task Handle_PricesSum_PricesTheRequestedCartLinesEvenIfTheCartWouldRefuseThemNow()
+        {
+            // Arrange
+            var currency = GetCurrency();
+            SetupProducts(CreateProduct(currency, isBuyable: false));
+            SetupTempCart(currency);
+
+            var sourceCart = GetEmptyCart();
+            sourceCart.CustomerId = "cart-owner";
+            sourceCart.Items =
+            [
+                new LineItem { Id = "line-1", ProductId = ProductId, Quantity = 2 },
+                new LineItem { Id = "line-2", ProductId = "not-requested", Quantity = 5 },
+            ];
+            _cartAggregateRepositoryMock
+                .Setup(x => x.GetCartByIdAsync(sourceCart.Id, It.IsAny<string>()))
+                .ReturnsAsync(GetValidCartAggregate(sourceCart, currency));
+
+            var request = new GetPricesSumQuery { CartId = sourceCart.Id, StoreId = DEFAULT_STORE_ID, CurrencyCode = CURRENCY_CODE, LineItemIds = ["line-1"] };
 
             // Act
             var result = await new GetPricesSumQueryHandler(_cartAggregateRepositoryMock.Object).Handle(request, CancellationToken.None);
 
             // Assert
-            pricedCart.CustomerId.Should().Be("caller-user");
-            pricedCart.StoreId.Should().Be("store-1");
-            pricedCart.Currency.Should().Be("USD");
+            result.Total.Should().Be(20m);
+            result.Items.Should().ContainSingle().Which.ProductId.Should().Be(ProductId);
+            result.ValidationErrors.Should().Contain(x => x.ObjectId == ProductId);
+        }
 
-            addedItems.Should().ContainSingle();
-            addedItems.Single().ProductId.Should().Be("prod-1");
-            addedItems.Single().Quantity.Should().Be(10);
-            addedItems.Single().IgnoreValidationErrors.Should().BeTrue();
-            cartAggregateMock.Verify(x => x.RecalculateAsync(), Times.Once());
-
-            result.Total.Should().Be(180m);
-            result.DiscountTotal.Should().Be(20m);
-            result.Items.Should().ContainSingle();
-            result.Items.Single().Should().BeEquivalentTo(new ExpPricesSumItem
+        private Task<ExpPricesSum> Handle(params NewCartItem[] items)
+        {
+            var request = new GetProductsPricesSumQuery
             {
-                ProductId = "prod-1",
-                Quantity = 10,
-                ListPrice = 25m,
-                SalePrice = 20m,
-                PlacedPrice = 18m,
-                ExtendedPrice = 180m,
-                ListTotal = 250m,
-                ShowPlacedPrice = true,
-                Currency = currency,
-            });
+                StoreId = DEFAULT_STORE_ID,
+                UserId = "caller-user",
+                CurrencyCode = CURRENCY_CODE,
+                Items = items,
+            };
+
+            return new GetPricesSumQueryHandler(_cartAggregateRepositoryMock.Object).Handle(request, CancellationToken.None);
         }
 
-        [Fact]
-        public async Task Handle_ProductsPricesSumWithoutItems_PricesNothing()
+        private CartAggregate SetupTempCart(Currency currency)
         {
-            // Act
-            var result = await new GetPricesSumQueryHandler(_cartAggregateRepositoryMock.Object).Handle(new GetProductsPricesSumQuery { StoreId = "store-1" }, CancellationToken.None);
+            var tempCart = GetValidCartAggregate(GetEmptyCart(), currency);
 
-            // Assert
-            result.Total.Should().Be(0m);
-            result.Items.Should().BeEmpty();
-            _cartAggregateRepositoryMock.Verify(x => x.GetCartForShoppingCartAsync(It.IsAny<ShoppingCart>(), It.IsAny<string>()), Times.Never());
+            _cartAggregateRepositoryMock
+                .Setup(x => x.GetCartForShoppingCartAsync(It.IsAny<ShoppingCart>(), It.IsAny<string>()))
+                .ReturnsAsync(tempCart);
+
+            return tempCart;
         }
 
-        private static Mock<CartAggregate> CreateCartAggregate(Currency currency, ShoppingCart cart)
+        private static ShoppingCart GetEmptyCart()
         {
-            var mock = new Mock<CartAggregate>(
-                MockBehavior.Loose, null, null, null, null, null, null, null, null, null, null, null, null);
+            return new ShoppingCart
+            {
+                Id = "cart-1",
+                StoreId = DEFAULT_STORE_ID,
+                Currency = CURRENCY_CODE,
+                LanguageCode = CULTURE_NAME,
+                Items = [],
+                Shipments = [],
+                Payments = [],
+                Discounts = [],
+            };
+        }
 
-            // Cart and Currency have protected setters and are non-virtual, so they are set via reflection
-            typeof(CartAggregate).GetProperty(nameof(CartAggregate.Cart)).SetValue(mock.Object, cart);
-            typeof(CartAggregate).GetProperty(nameof(CartAggregate.Currency)).SetValue(mock.Object, currency);
+        private void SetupProducts(params CartProduct[] products)
+        {
+            _cartProductServiceMock
+                .Setup(x => x.GetCartProductsAsync(It.IsAny<CartAggregate>(), It.IsAny<IList<(string, string)>>()))
+                .ReturnsAsync(products.ToDictionary(x => CartAggregate.FormatGetCartProductKey(x.Id, CURRENCY_CODE)));
+        }
 
-            mock.Setup(x => x.RecalculateAsync()).ReturnsAsync(mock.Object);
+        private static CartProduct CreateProduct(Currency currency, bool isBuyable = true)
+        {
+            var cartProduct = new CartProduct(new CatalogProduct { Id = ProductId, IsActive = true, IsBuyable = isBuyable, TrackInventory = false });
+            cartProduct.ApplyPrices(
+            [
+                new Price { ProductId = ProductId, PricelistId = "pricelist", List = 10m, MinQuantity = 1 },
+                new Price { ProductId = ProductId, PricelistId = "pricelist", List = 8m, MinQuantity = 10 },
+            ], currency);
 
-            return mock;
+            return cartProduct;
         }
     }
 }

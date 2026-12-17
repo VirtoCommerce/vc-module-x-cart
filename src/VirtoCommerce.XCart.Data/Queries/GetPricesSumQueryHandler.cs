@@ -47,14 +47,9 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
 
     public async Task<ExpPricesSum> Handle(GetProductsPricesSumQuery request, CancellationToken cancellationToken)
     {
-        if (request.Items.IsNullOrEmpty())
-        {
-            return new ExpPricesSum();
-        }
-
         var tempCartAggregate = await CreateNewCartAggregateAsync(request);
 
-        await AddItems(tempCartAggregate, request.Items);
+        await AddItemsAsync(tempCartAggregate, request.Items);
         await tempCartAggregate.RecalculateAsync();
 
         return ToPricesSum(tempCartAggregate);
@@ -64,15 +59,15 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
     {
         var items = currentCartAggregate.LineItems
             .Where(x => lineItemIds.Contains(x.Id))
-            .Select(x => new NewCartItem(x.ProductId, x.Quantity))
+            .Select(x => new NewCartItem(x.ProductId, x.Quantity) { IgnoreValidationErrors = true })
             .ToArray();
 
-        return AddItems(tempCartAggregate, items);
+        return AddItemsAsync(tempCartAggregate, items);
     }
 
-    protected virtual async Task AddItems(CartAggregate tempCartAggregate, IList<NewCartItem> items)
+    protected virtual async Task AddItemsAsync(CartAggregate tempCartAggregate, IList<NewCartItem> items)
     {
-        if (items.Count > 0)
+        if (!items.IsNullOrEmpty())
         {
             var newCartItems = items
                 .Select(x =>
@@ -80,7 +75,8 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
                     var newCartItem = AbstractTypeFactory<NewCartItem>.TryCreateInstance();
                     newCartItem.ProductId = x.ProductId;
                     newCartItem.Quantity = x.Quantity;
-                    newCartItem.IgnoreValidationErrors = true;
+                    newCartItem.IgnoreValidationErrors = x.IgnoreValidationErrors;
+                    newCartItem.IsSelectedForCheckout = true;
 
                     return newCartItem;
                 })
@@ -111,6 +107,7 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
                     Currency = cartAggregate.Currency,
                 })
                 .ToList(),
+            ValidationErrors = cartAggregate.OperationValidationErrors.OfType<CartValidationError>().ToList(),
         };
     }
 
