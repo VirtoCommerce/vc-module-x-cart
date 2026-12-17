@@ -8,10 +8,13 @@ using VirtoCommerce.CartModule.Core.Services;
 using VirtoCommerce.Platform.Core.Common;
 using Microsoft.AspNetCore.Authorization;
 using VirtoCommerce.Xapi.Core.BaseQueries;
+using VirtoCommerce.Xapi.Core.Extensions;
 using VirtoCommerce.XCart.Core;
 using VirtoCommerce.XCart.Core.Queries;
 using VirtoCommerce.XCart.Core.Schemas;
 using VirtoCommerce.XCart.Data.Authorization;
+using VirtoCommerce.XCart.Data.Extensions;
+using XCartSettings = VirtoCommerce.XCart.Core.ModuleConstants.Settings.General;
 
 namespace VirtoCommerce.XCart.Data.Queries;
 
@@ -33,6 +36,10 @@ public class GetPricesSumQueryBuilder : QueryBuilder<GetPricesSumQuery, ExpPrice
     protected override async Task BeforeMediatorSend(IResolveFieldContext<object> context, GetPricesSumQuery request)
     {
         await base.BeforeMediatorSend(context, request);
+        await context.EnsureRequestSizeAsync(request.Items, XCartSettings.MaxItemsPerRequest);
+
+        // Items are priced for the caller, never for a user the caller names.
+        request.UserId = context.GetCurrentUserId();
 
         // Authorized before any pricing work; a cart that is not found yields an empty sum.
         var cartService = context.RequestServices.GetRequiredService<IShoppingCartService>();

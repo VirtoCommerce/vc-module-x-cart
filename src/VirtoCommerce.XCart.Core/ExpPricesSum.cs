@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using VirtoCommerce.CoreModule.Core.Currency;
 
 namespace VirtoCommerce.XCart.Core
@@ -9,5 +10,7 @@ namespace VirtoCommerce.XCart.Core
         public decimal DiscountTotal { get; set; }
 
         public Currency Currency { get; set; }
+
+        public IList<ExpPricesSumItem> Items { get; set; } = new List<ExpPricesSumItem>();
     }
 }
