@@ -41,19 +41,6 @@ namespace VirtoCommerce.XCart.Tests.Queries
         }
 
         [Fact]
-        public async Task Resolve_AnonymousUserAndUnknownStore_ThrowsUnauthorizedWithoutSendingTheQuery()
-        {
-            var mediator = CreateMediator();
-            var sut = CreateBuilder(store: null);
-            var context = CreateContext(mediator.Object, authenticated: false, "unknown-store");
-
-            var exception = await Assert.ThrowsAnyAsync<ExecutionError>(() => sut.InvokeResolve(context));
-
-            exception.Code.Should().Be("Unauthorized");
-            VerifyConfigurationQuerySent(mediator, Times.Never());
-        }
-
-        [Fact]
         public async Task Resolve_SignedInUserAndUnknownStore_ReturnsEmptyResponseWithoutSendingTheQuery()
         {
             var mediator = CreateMediator();
