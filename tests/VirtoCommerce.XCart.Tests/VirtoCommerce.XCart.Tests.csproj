@@ -22,7 +22,7 @@
     <PackageReference Include="VirtoCommerce.Platform.Core" Version="3.1113.0" />
     <PackageReference Include="VirtoCommerce.Platform.Caching" Version="3.1113.0" />
     <PackageReference Include="VirtoCommerce.CartModule.Data" Version="3.1020.0" />
-    <PackageReference Include="VirtoCommerce.Xapi.Data" Version="3.1038.0-alpha.252-vcst-7351" />
+    <PackageReference Include="VirtoCommerce.Xapi.Data" Version="3.1038.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\VirtoCommerce.XCart.Data\VirtoCommerce.XCart.Data.csproj" />
