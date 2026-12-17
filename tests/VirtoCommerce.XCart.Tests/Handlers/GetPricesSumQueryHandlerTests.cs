@@ -24,7 +24,7 @@ namespace VirtoCommerce.XCart.Tests.Handlers
         {
             // Arrange
             var currency = new Currency { Code = "USD" };
-            var pricedLine = new LineItem { ProductId = "prod-1", Quantity = 10, ListPrice = 25m, SalePrice = 20m, PlacedPrice = 18m, ExtendedPrice = 180m };
+            var pricedLine = new LineItem { ProductId = "prod-1", Quantity = 10, ListPrice = 25m, SalePrice = 20m, PlacedPrice = 18m, ExtendedPrice = 180m, ListTotal = 250m, IsDiscountAmountRounded = true };
             var cartAggregateMock = CreateCartAggregate(currency, new ShoppingCart { Items = [pricedLine], Total = 180m, DiscountAmount = 20m });
 
             ShoppingCart pricedCart = null;
@@ -72,6 +72,8 @@ namespace VirtoCommerce.XCart.Tests.Handlers
                 SalePrice = 20m,
                 PlacedPrice = 18m,
                 ExtendedPrice = 180m,
+                ListTotal = 250m,
+                ShowPlacedPrice = true,
                 Currency = currency,
             });
         }

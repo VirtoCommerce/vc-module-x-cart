@@ -16,5 +16,9 @@ public class ExpPricesSumItem
 
     public decimal ExtendedPrice { get; set; }
 
+    public decimal ListTotal { get; set; }
+
+    public bool ShowPlacedPrice { get; set; }
+
     public Currency Currency { get; set; }
 }

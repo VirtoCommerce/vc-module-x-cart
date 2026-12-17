@@ -26,5 +26,11 @@ public class PricesSumItemType : ObjectGraphType<ExpPricesSumItem>
         Field<NonNullGraphType<MoneyType>>("extendedPrice")
             .Description("Line total")
             .Resolve(context => context.Source.ExtendedPrice.ToMoney(context.Source.Currency));
+
+        Field<NonNullGraphType<MoneyType>>("listTotal")
+            .Description("Line total at the list price")
+            .Resolve(context => context.Source.ListTotal.ToMoney(context.Source.Currency));
+
+        Field(x => x.ShowPlacedPrice, nullable: false).Description("Indicates whether the PlacedPrice should be visible to the customer");
     }
 }

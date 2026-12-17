@@ -106,6 +106,8 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
                     SalePrice = x.SalePrice,
                     PlacedPrice = x.PlacedPrice,
                     ExtendedPrice = x.ExtendedPrice,
+                    ListTotal = x.ListTotal,
+                    ShowPlacedPrice = x.IsDiscountAmountRounded,
                     Currency = cartAggregate.Currency,
                 })
                 .ToList(),
