@@ -60,6 +60,42 @@ namespace VirtoCommerce.XCart.Tests.Queries
             await act.Should().NotThrowAsync();
         }
 
+        [Fact]
+        public async Task Resolve_UnknownStore_ReturnsEmptyResponseWithoutSendingTheQuery()
+        {
+            var storeService = new Mock<IStoreService>();
+            storeService
+                .Setup(x => x.GetAsync(It.IsAny<IList<string>>(), It.IsAny<string>(), It.IsAny<bool>()))
+                .ReturnsAsync([]);
+
+            var currencyService = new Mock<ICurrencyService>();
+            currencyService
+                .Setup(x => x.GetAllCurrenciesAsync())
+                .ReturnsAsync([]);
+
+            var mediator = new Mock<IMediator>();
+
+            var services = new ServiceCollection();
+            services.AddSingleton(mediator.Object);
+
+            var context = new ResolveFieldContext<object>
+            {
+                RequestServices = services.BuildServiceProvider(),
+                Arguments = new Dictionary<string, ArgumentValue>
+                {
+                    ["StoreId"] = new ArgumentValue("unknown-store", ArgumentSource.Literal),
+                },
+                UserContext = new GraphQLUserContext(new ClaimsPrincipal(new ClaimsIdentity())),
+            };
+
+            var sut = new TestBuilder(Mock.Of<IAuthorizationService>(), storeService.Object, currencyService.Object);
+
+            var (_, response) = await sut.InvokeResolve(context);
+
+            mediator.Verify(x => x.Send(It.IsAny<GetProductConfigurationQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+            response.ConfigurationSections.Should().BeEmpty();
+        }
+
         private sealed class TestBuilder : GetProductConfigurationQueryBuilder
         {
             public TestBuilder(IAuthorizationService authorizationService, IStoreService storeService, ICurrencyService currencyService)
@@ -67,7 +103,7 @@ namespace VirtoCommerce.XCart.Tests.Queries
             {
             }
 
-            public Task InvokeResolve(IResolveFieldContext<object> context)
+            public Task<(GetProductConfigurationQuery, ProductConfigurationQueryResponse)> InvokeResolve(IResolveFieldContext<object> context)
             {
                 return Resolve(context);
             }
