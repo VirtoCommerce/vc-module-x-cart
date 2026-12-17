@@ -64,7 +64,6 @@ public class GetProductConfigurationQueryBuilder : QueryBuilder<GetProductConfig
 
     protected override Task<ProductConfigurationQueryResponse> GetResponseAsync(IResolveFieldContext<object> context, GetProductConfigurationQuery request)
     {
-        // A store the caller named but that does not exist has no configuration to return.
         if (!string.IsNullOrEmpty(request.StoreId) && request.Store is null)
         {
             return Task.FromResult(AbstractTypeFactory<ProductConfigurationQueryResponse>.TryCreateInstance());
