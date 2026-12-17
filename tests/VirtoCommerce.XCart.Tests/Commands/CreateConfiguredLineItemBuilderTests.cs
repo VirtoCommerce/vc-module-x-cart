@@ -28,8 +28,8 @@ namespace VirtoCommerce.XCart.Tests.Commands
         public async Task Resolve_AnonymousUserAndStoreDisallowingAnonymousUsers_ThrowsUnauthorizedBeforeTheHandlerRuns()
         {
             var mediator = new Mock<IMediator>(MockBehavior.Strict);
-            var sut = new TestBuilder(CreateAuthorizationService());
-            var context = CreateContext(mediator.Object, CreateStore(allowAnonymousUsers: false));
+            var sut = new TestBuilder(CreateAuthorizationService(), CreateStoreService(CreateStore(allowAnonymousUsers: false)));
+            var context = CreateContext(mediator.Object);
 
             var exception = await Assert.ThrowsAnyAsync<ExecutionError>(() => sut.InvokeResolve(context));
 
@@ -62,16 +62,20 @@ namespace VirtoCommerce.XCart.Tests.Commands
             return services.BuildServiceProvider().GetRequiredService<IAuthorizationService>();
         }
 
-        private static ResolveFieldContext<object> CreateContext(IMediator mediator, Store store)
+        private static IStoreService CreateStoreService(Store store)
         {
             var storeService = new Mock<IStoreService>();
             storeService
                 .Setup(x => x.GetAsync(It.IsAny<IList<string>>(), It.IsAny<string>(), It.IsAny<bool>()))
                 .ReturnsAsync([store]);
 
+            return storeService.Object;
+        }
+
+        private static ResolveFieldContext<object> CreateContext(IMediator mediator)
+        {
             var services = new ServiceCollection();
             services.AddSingleton(mediator);
-            services.AddSingleton(storeService.Object);
 
             return new ResolveFieldContext<object>
             {
@@ -82,8 +86,8 @@ namespace VirtoCommerce.XCart.Tests.Commands
 
         private sealed class TestBuilder : CreateConfiguredLineItemBuilder
         {
-            public TestBuilder(IAuthorizationService authorizationService)
-                : base(authorizationService)
+            public TestBuilder(IAuthorizationService authorizationService, IStoreService storeService)
+                : base(authorizationService, storeService)
             {
             }
 

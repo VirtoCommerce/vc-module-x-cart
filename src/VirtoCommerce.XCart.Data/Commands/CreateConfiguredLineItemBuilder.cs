@@ -1,9 +1,6 @@
-using System;
 using System.Threading.Tasks;
 using GraphQL;
-using MediatR;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.DependencyInjection;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.StoreModule.Core.Services;
 using VirtoCommerce.Xapi.Core.BaseQueries;
@@ -17,15 +14,12 @@ namespace VirtoCommerce.XCart.Data.Commands;
 
 public class CreateConfiguredLineItemBuilder : CommandBuilder<CreateConfiguredLineItemCommand, ExpConfigurationLineItem, InputCreateConfiguredLineItemCommand, ConfigurationLineItemType>
 {
-    public CreateConfiguredLineItemBuilder(IAuthorizationService authorizationService)
+    private readonly IStoreService _storeService;
+
+    public CreateConfiguredLineItemBuilder(IAuthorizationService authorizationService, IStoreService storeService)
         : base(authorizationService)
     {
-    }
-
-    [Obsolete("Use the constructor without IMediator. The mediator is resolved from context.RequestServices per request.", DiagnosticId = "VC0015", UrlFormat = "https://docs.virtocommerce.org/products/products-virto3-versions")]
-    public CreateConfiguredLineItemBuilder(IMediator mediator, IAuthorizationService authorizationService)
-        : this(authorizationService)
-    {
+        _storeService = storeService;
     }
 
     protected override string Name => "createConfiguredLineItem";
@@ -36,8 +30,7 @@ public class CreateConfiguredLineItemBuilder : CommandBuilder<CreateConfiguredLi
         request.OrganizationId = context.GetCurrentOrganizationId();
         request.EvaluatePromotions = true;
 
-        var storeService = context.RequestServices.GetRequiredService<IStoreService>();
-        var store = await storeService.GetByIdAsync(request.StoreId);
+        var store = await _storeService.GetByIdAsync(request.StoreId);
         await Authorize(context, store, new CanAccessStoreAuthorizationRequirement());
 
         await base.BeforeMediatorSend(context, request);
