@@ -57,7 +57,7 @@ namespace VirtoCommerce.XCart.Tests.Queries
 
             var act = () => sut.InvokeResolve(context);
 
-            await act.Should().NotThrowAsync<NullReferenceException>();
+            await act.Should().NotThrowAsync();
         }
 
         private sealed class TestBuilder : GetProductConfigurationQueryBuilder
