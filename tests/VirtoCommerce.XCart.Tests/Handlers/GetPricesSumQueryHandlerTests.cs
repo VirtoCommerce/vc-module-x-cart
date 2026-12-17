@@ -20,7 +20,7 @@ namespace VirtoCommerce.XCart.Tests.Handlers
         private readonly Mock<ICartAggregateRepository> _cartAggregateRepositoryMock = new();
 
         [Fact]
-        public async Task Handle_ItemsWithoutCart_PricesThemInANewCartOfTheCaller()
+        public async Task Handle_ProductsPricesSum_PricesTheItemsInANewCartOfTheCaller()
         {
             // Arrange
             var currency = new Currency { Code = "USD" };
@@ -39,7 +39,7 @@ namespace VirtoCommerce.XCart.Tests.Handlers
                 .Callback((ICollection<NewCartItem> items) => addedItems = items)
                 .ReturnsAsync(cartAggregateMock.Object);
 
-            var request = new GetPricesSumQuery
+            var request = new GetProductsPricesSumQuery
             {
                 StoreId = "store-1",
                 UserId = "caller-user",
@@ -77,10 +77,10 @@ namespace VirtoCommerce.XCart.Tests.Handlers
         }
 
         [Fact]
-        public async Task Handle_NoCartAndNoItems_PricesNothing()
+        public async Task Handle_ProductsPricesSumWithoutItems_PricesNothing()
         {
             // Act
-            var result = await new GetPricesSumQueryHandler(_cartAggregateRepositoryMock.Object).Handle(new GetPricesSumQuery { StoreId = "store-1" }, CancellationToken.None);
+            var result = await new GetPricesSumQueryHandler(_cartAggregateRepositoryMock.Object).Handle(new GetProductsPricesSumQuery { StoreId = "store-1" }, CancellationToken.None);
 
             // Assert
             result.Total.Should().Be(0m);

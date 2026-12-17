@@ -13,7 +13,7 @@ using VirtoCommerce.XCart.Core.Services;
 
 namespace VirtoCommerce.XCart.Data.Queries;
 
-public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPricesSum>
+public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPricesSum>, IQueryHandler<GetProductsPricesSumQuery, ExpPricesSum>
 {
     private readonly ICartAggregateRepository _cartAggregateRepository;
 
@@ -24,12 +24,7 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
 
     public async Task<ExpPricesSum> Handle(GetPricesSumQuery request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrEmpty(request.CartId))
-        {
-            return request.Items.IsNullOrEmpty() ? new ExpPricesSum() : await GetItemsPricesSumAsync(request);
-        }
-
-        if (request.LineItemIds.IsNullOrEmpty())
+        if (string.IsNullOrEmpty(request.CartId) || request.LineItemIds.IsNullOrEmpty())
         {
             return new ExpPricesSum();
         }
@@ -50,8 +45,13 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
         return ToPricesSum(tempCartAggregate);
     }
 
-    protected virtual async Task<ExpPricesSum> GetItemsPricesSumAsync(GetPricesSumQuery request)
+    public async Task<ExpPricesSum> Handle(GetProductsPricesSumQuery request, CancellationToken cancellationToken)
     {
+        if (request.Items.IsNullOrEmpty())
+        {
+            return new ExpPricesSum();
+        }
+
         var tempCartAggregate = await CreateNewCartAggregateAsync(request);
 
         await AddItems(tempCartAggregate, request.Items);
@@ -114,14 +114,24 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
 
     protected virtual Task<CartAggregate> CreateNewCartAggregateAsync(GetPricesSumQuery request)
     {
+        return CreateNewCartAggregateAsync(request.StoreId, request.UserId, request.OrganizationId, request.CurrencyCode, request.CultureName);
+    }
+
+    protected virtual Task<CartAggregate> CreateNewCartAggregateAsync(GetProductsPricesSumQuery request)
+    {
+        return CreateNewCartAggregateAsync(request.StoreId, request.UserId, request.OrganizationId, request.CurrencyCode, request.CultureName);
+    }
+
+    private Task<CartAggregate> CreateNewCartAggregateAsync(string storeId, string userId, string organizationId, string currencyCode, string cultureName)
+    {
         var cart = AbstractTypeFactory<ShoppingCart>.TryCreateInstance();
 
         cart.Name = "default";
-        cart.CustomerId = request.UserId;
-        cart.OrganizationId = request.OrganizationId;
-        cart.StoreId = request.StoreId;
-        cart.LanguageCode = request.CultureName;
-        cart.Currency = request.CurrencyCode;
+        cart.CustomerId = userId;
+        cart.OrganizationId = organizationId;
+        cart.StoreId = storeId;
+        cart.LanguageCode = cultureName;
+        cart.Currency = currencyCode;
         cart.Items = new List<LineItem>();
         cart.Discounts = new List<Discount>();
 

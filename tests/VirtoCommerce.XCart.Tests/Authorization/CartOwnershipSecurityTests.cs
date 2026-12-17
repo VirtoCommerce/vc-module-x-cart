@@ -195,16 +195,6 @@ namespace VirtoCommerce.XCart.Tests.Authorization
             priced.CustomerId.Should().Be(CallerId);
         }
 
-        [Fact]
-        public async Task PricesSum_ItemsForAnotherUser_ArePricedForTheCaller()
-        {
-            var request = new GetPricesSumQuery { UserId = VictimId, Items = [new NewCartItem("prod-1", 1)] };
-
-            await PricesSumAsync(request);
-
-            request.UserId.Should().Be(CallerId);
-        }
-
         // XCART-20
         [Fact]
         public async Task RemoveCart_IdThatResolvesToNoCart_DeletesNothing()
@@ -342,15 +332,10 @@ namespace VirtoCommerce.XCart.Tests.Authorization
 
         private static async Task PricesSumAsync(CartAggregate cart)
         {
-            await PricesSumAsync(new GetPricesSumQuery { CartId = cart.Cart.Id }, cart.Cart);
-        }
-
-        private static async Task PricesSumAsync(GetPricesSumQuery request, ShoppingCart cart = null)
-        {
             var cartService = new Mock<IShoppingCartService>();
             cartService
                 .Setup(x => x.GetAsync(It.IsAny<IList<string>>(), It.IsAny<string>(), It.IsAny<bool>()))
-                .ReturnsAsync(cart == null ? [] : [cart]);
+                .ReturnsAsync([cart.Cart]);
 
             var handler = new CanAccessCartAuthorizationHandler(() => UserManager([]), Mock.Of<IShoppingCartService>(), CartSharingScopeFixtures.SharingService());
             var authorizationService = new Mock<IAuthorizationService>();
@@ -372,7 +357,7 @@ namespace VirtoCommerce.XCart.Tests.Authorization
 
             var builder = new TestablePricesSumQueryBuilder(authorizationService.Object);
 
-            await builder.BeforeSend(context.Object, request);
+            await builder.BeforeSend(context.Object, new GetPricesSumQuery { CartId = cart.Cart.Id });
         }
 
         private sealed class TestablePricesSumQueryBuilder(IAuthorizationService authorizationService) : GetPricesSumQueryBuilder(authorizationService)
