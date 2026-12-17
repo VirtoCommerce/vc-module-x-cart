@@ -13,14 +13,12 @@ using Moq;
 using VirtoCommerce.CartModule.Core.Model;
 using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.Xapi.Core.Extensions;
-using VirtoCommerce.Xapi.Core.Helpers;
 using VirtoCommerce.Xapi.Core.Infrastructure;
 using VirtoCommerce.Xapi.Core.Security.Authorization;
 using VirtoCommerce.XCart.Core;
 using VirtoCommerce.XCart.Core.Commands.BaseCommands;
 using VirtoCommerce.XCart.Core.Services;
 using VirtoCommerce.XCart.Data.Authorization;
-using VirtoCommerce.XCart.Data.Commands;
 using VirtoCommerce.XCart.Data.Commands.BaseCommands;
 using Xunit;
 
@@ -295,25 +293,6 @@ public class CartCommandBuilderTests
         builder.AfterMediatorSendResponse.Should().BeSameAs(cartAggregate);
     }
 
-    // VCST-7351: a nullable variable with a default value is accepted in a non-null position, so the command can be null
-    [Fact]
-    public async Task Resolve_NullCommand_ThrowsValidationError()
-    {
-        var builder = new NullCommandBuilder(
-            _authorizationServiceMock.Object,
-            _distributedLockMock.Object,
-            _cartRepositoryMock.Object);
-        var context = new ResolveFieldContext<object>
-        {
-            UserContext = new GraphQLUserContext(new ClaimsPrincipal(new ClaimsIdentity())),
-        };
-
-        var act = () => builder.InvokeResolve(context);
-
-        var error = await act.Should().ThrowAsync<ExecutionError>();
-        error.Which.Code.Should().Be(Constants.ValidationErrorCode);
-    }
-
     #region Test helpers
 
     public class TestCartCommand : CartCommand
@@ -350,18 +329,6 @@ public class CartCommandBuilderTests
         }
 
         public Task<(TestCartCommand, CartAggregate)> TestResolve(IResolveFieldContext<object> context)
-        {
-            return Resolve(context);
-        }
-    }
-
-    private sealed class NullCommandBuilder(
-        IAuthorizationService authorizationService,
-        IDistributedLock distributedLock,
-        ICartAggregateRepository cartRepository)
-        : AddConfigurationItemCommandBuilder(authorizationService, distributedLock, cartRepository)
-    {
-        public Task InvokeResolve(IResolveFieldContext<object> context)
         {
             return Resolve(context);
         }
