@@ -53,7 +53,7 @@ public class GetProductConfigurationQueryBuilder : QueryBuilder<GetProductConfig
             var store = await _storeService.GetByIdAsync(request.StoreId);
             request.Store = store;
             context.UserContext["store"] = store;
-            context.UserContext["catalog"] = store.Catalog;
+            context.UserContext["catalog"] = store?.Catalog;
         }
 
         context.CopyArgumentsToUserContext();
