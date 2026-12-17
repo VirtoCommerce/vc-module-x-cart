@@ -23,44 +23,6 @@ namespace VirtoCommerce.XCart.Tests.Queries
     public class GetProductConfigurationQueryBuilderTests
     {
         [Fact]
-        public async Task Resolve_UnknownStore_DoesNotThrowNullReferenceException()
-        {
-            var storeService = new Mock<IStoreService>();
-            storeService
-                .Setup(x => x.GetAsync(It.IsAny<IList<string>>(), It.IsAny<string>(), It.IsAny<bool>()))
-                .ReturnsAsync([]);
-
-            var currencyService = new Mock<ICurrencyService>();
-            currencyService
-                .Setup(x => x.GetAllCurrenciesAsync())
-                .ReturnsAsync([]);
-
-            var mediator = new Mock<IMediator>();
-            mediator
-                .Setup(x => x.Send(It.IsAny<GetProductConfigurationQuery>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync((ProductConfigurationQueryResponse)null);
-
-            var services = new ServiceCollection();
-            services.AddSingleton(mediator.Object);
-
-            var context = new ResolveFieldContext<object>
-            {
-                RequestServices = services.BuildServiceProvider(),
-                Arguments = new Dictionary<string, ArgumentValue>
-                {
-                    ["StoreId"] = new ArgumentValue("unknown-store", ArgumentSource.Literal),
-                },
-                UserContext = new GraphQLUserContext(new ClaimsPrincipal(new ClaimsIdentity())),
-            };
-
-            var sut = new TestBuilder(Mock.Of<IAuthorizationService>(), storeService.Object, currencyService.Object);
-
-            var act = () => sut.InvokeResolve(context);
-
-            await act.Should().NotThrowAsync();
-        }
-
-        [Fact]
         public async Task Resolve_UnknownStore_ReturnsEmptyResponseWithoutSendingTheQuery()
         {
             var storeService = new Mock<IStoreService>();

@@ -21,9 +21,6 @@ using static VirtoCommerce.XCart.Core.ModuleConstants;
 
 namespace VirtoCommerce.XCart.Tests.Schemas
 {
-    /// <summary>
-    /// VCST-7351: a null command reaches the resolvers, because a nullable variable with a default value is accepted in a non-null position.
-    /// </summary>
     public class PurchaseSchemaNullCommandTests
     {
         public static IEnumerable<object[]> CommandFieldNames()
