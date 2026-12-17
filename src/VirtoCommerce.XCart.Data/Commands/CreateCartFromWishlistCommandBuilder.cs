@@ -10,12 +10,14 @@ using VirtoCommerce.CustomerModule.Core.Services;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Xapi.Core.BaseQueries;
 using VirtoCommerce.Xapi.Core.Extensions;
+using VirtoCommerce.Xapi.Core.Helpers;
 using VirtoCommerce.XCart.Core;
 using VirtoCommerce.XCart.Core.Commands;
 using VirtoCommerce.XCart.Core.Models;
 using VirtoCommerce.XCart.Core.Schemas;
 using VirtoCommerce.XCart.Core.Services;
 using VirtoCommerce.XCart.Data.Authorization;
+using static VirtoCommerce.XCart.Core.ModuleConstants;
 
 namespace VirtoCommerce.XCart.Data.Commands;
 
@@ -52,7 +54,8 @@ public class CreateCartFromWishlistCommandBuilder : CommandBuilder<CreateCartFro
 
     protected override CreateCartFromWishlistCommand GetRequest(IResolveFieldContext<object> context)
     {
-        var request = base.GetRequest(context);
+        var request = base.GetRequest(context)
+            ?? throw new ExecutionError($"The '{SchemaConstants.CommandName}' argument is required.") { Code = Constants.ValidationErrorCode };
 
         request.UserId = context.GetCurrentUserId();
         request.OrganizationId = context.GetCurrentOrganizationId();

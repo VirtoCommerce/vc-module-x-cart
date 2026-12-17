@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.Xapi.Core.BaseQueries;
 using VirtoCommerce.Xapi.Core.Extensions;
+using VirtoCommerce.Xapi.Core.Helpers;
 using VirtoCommerce.Xapi.Core.Infrastructure;
 using VirtoCommerce.Xapi.Core.Security.Authorization;
 using VirtoCommerce.XCart.Core;
@@ -16,6 +17,7 @@ using VirtoCommerce.XCart.Data.Schemas;
 
 using VirtoCommerce.XCart.Data.Extensions;
 using XCartSettings = VirtoCommerce.XCart.Core.ModuleConstants.Settings.General;
+using static VirtoCommerce.XCart.Core.ModuleConstants;
 
 namespace VirtoCommerce.XCart.Data.Commands;
 
@@ -26,7 +28,8 @@ public class MoveToSavedForLaterItemsCommandBuilder(IAuthorizationService author
 
     protected override MoveToSavedForLaterItemsCommand GetRequest(IResolveFieldContext<object> context)
     {
-        var result = base.GetRequest(context);
+        var result = base.GetRequest(context)
+            ?? throw new ExecutionError($"The '{SchemaConstants.CommandName}' argument is required.") { Code = Constants.ValidationErrorCode };
 
         result.UserId = context.GetCurrentUserId();
         result.OrganizationId = context.GetCurrentOrganizationId();

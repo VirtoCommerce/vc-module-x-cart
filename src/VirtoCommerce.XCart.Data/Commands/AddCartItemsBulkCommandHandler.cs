@@ -145,8 +145,6 @@ namespace VirtoCommerce.XCart.Data.Commands
         private async Task<string> GetCatalogId(string storeId)
         {
             var store = await _storeService.GetByIdAsync(storeId, StoreResponseGroup.StoreInfo.ToString(), false);
-
-            // A null catalog id lifts the catalog filter of the search, so an unknown store must stop here.
             if (store is null)
             {
                 throw new OperationCanceledException($"Store with id {storeId} not found");
