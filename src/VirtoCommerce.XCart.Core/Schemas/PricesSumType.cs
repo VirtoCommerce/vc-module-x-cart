@@ -4,7 +4,7 @@ using VirtoCommerce.Xapi.Core.Schemas;
 
 namespace VirtoCommerce.XCart.Core.Schemas
 {
-    public class PricesSumType : ObjectGraphType<ExpPricesSum>
+    public class PricesSumType : ExtendableGraphType<ExpPricesSum>
     {
         public PricesSumType()
         {
@@ -15,14 +15,6 @@ namespace VirtoCommerce.XCart.Core.Schemas
             Field<NonNullGraphType<MoneyType>>("discountTotal")
                 .Description("Total discount amount")
                 .Resolve(context => context.Source.DiscountTotal.ToMoney(context.Source.Currency));
-
-            Field<NonNullGraphType<ListGraphType<NonNullGraphType<PricesSumItemType>>>>("items")
-                .Description("Prices of each line")
-                .Resolve(context => context.Source.Items);
-
-            Field<NonNullGraphType<ListGraphType<NonNullGraphType<ValidationErrorType>>>>("validationErrors")
-                .Description("Errors of the items the cart would not accept")
-                .Resolve(context => context.Source.ValidationErrors);
         }
     }
 }

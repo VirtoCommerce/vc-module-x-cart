@@ -10,7 +10,7 @@ using XCartSettings = VirtoCommerce.XCart.Core.ModuleConstants.Settings.General;
 
 namespace VirtoCommerce.XCart.Data.Queries;
 
-public class GetProductsPricesSumQueryBuilder : QueryBuilder<GetProductsPricesSumQuery, ExpPricesSum, PricesSumType>
+public class GetProductsPricesSumQueryBuilder : QueryBuilder<GetProductsPricesSumQuery, ExpPricesSum, ProductsPricesSumType>
 {
     public GetProductsPricesSumQueryBuilder(IAuthorizationService authorizationService)
         : base(authorizationService)
