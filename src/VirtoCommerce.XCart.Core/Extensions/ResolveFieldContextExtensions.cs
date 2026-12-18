@@ -85,14 +85,12 @@ namespace VirtoCommerce.XCart.Core.Extensions
         public static T GetCartCommand<T>(this IResolveFieldContext context)
             where T : ICartRequest
         {
-            var cartCommand = (T)context.GetArgument(GenericTypeHelper.GetActualType<T>(), SchemaConstants.CommandName);
+            var cartCommand = (T)context.GetArgument(GenericTypeHelper.GetActualType<T>(), SchemaConstants.CommandName)
+                ?? throw new ExecutionError($"The '{SchemaConstants.CommandName}' argument is required.") { Code = Constants.ValidationErrorCode };
 
-            if (cartCommand != null)
-            {
-                cartCommand.OrganizationId = context.GetCurrentOrganizationId();
-                // An empty user id would match the carts of every customer in a search, so it means no user.
-                cartCommand.UserId = NormalizeUserId(cartCommand.UserId);
-            }
+            cartCommand.OrganizationId = context.GetCurrentOrganizationId();
+            // An empty user id would match the carts of every customer in a search, so it means no user.
+            cartCommand.UserId = NormalizeUserId(cartCommand.UserId);
 
             return cartCommand;
         }
