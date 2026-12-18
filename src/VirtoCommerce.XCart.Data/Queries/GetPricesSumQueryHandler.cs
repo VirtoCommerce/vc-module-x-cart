@@ -61,7 +61,7 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
     public virtual async Task<ExpPricesSum> Handle(GetProductsPricesSumQuery request, CancellationToken cancellationToken)
     {
         var tempCartAggregate = await CreateNewCartAggregateAsync(request);
-        var mergedItems = request.Items
+        var mergedItems = (request.Items ?? [])
             .GroupBy(x => x.ProductId)
             .Select(x => new NewCartItem(x.Key, x.Sum(y => y.Quantity)))
             .ToList();
