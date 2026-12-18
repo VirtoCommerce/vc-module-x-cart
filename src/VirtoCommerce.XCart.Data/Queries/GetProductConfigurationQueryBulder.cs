@@ -53,12 +53,22 @@ public class GetProductConfigurationQueryBuilder : QueryBuilder<GetProductConfig
             var store = await _storeService.GetByIdAsync(request.StoreId);
             request.Store = store;
             context.UserContext["store"] = store;
-            context.UserContext["catalog"] = store.Catalog;
+            context.UserContext["catalog"] = store?.Catalog;
         }
 
         context.CopyArgumentsToUserContext();
 
         var currencies = await _currencyService.GetAllCurrenciesAsync();
         context.SetCurrencies(currencies, request.CultureName);
+    }
+
+    protected override Task<ProductConfigurationQueryResponse> GetResponseAsync(IResolveFieldContext<object> context, GetProductConfigurationQuery request)
+    {
+        if (!string.IsNullOrEmpty(request.StoreId) && request.Store is null)
+        {
+            return Task.FromResult(AbstractTypeFactory<ProductConfigurationQueryResponse>.TryCreateInstance());
+        }
+
+        return base.GetResponseAsync(context, request);
     }
 }

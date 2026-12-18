@@ -888,7 +888,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                               .Argument(GraphTypeExtensionHelper.GetActualComplexType<NonNullGraphType<InputRemoveCartType>>(), SchemaConstants.CommandName)
                                               .ResolveSynchronizedAsync(CartPrefix, "userId", _distributedLock, async context =>
                                               {
-                                                  var command = context.GetArgument(GenericTypeHelper.GetActualType<RemoveCartCommand>(), SchemaConstants.CommandName) as RemoveCartCommand;
+                                                  var command = GetCommand<RemoveCartCommand>(context);
 
                                                   await CheckAuthAsyncByCartId(context, command.CartId);
 
@@ -1359,8 +1359,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                                  .Argument(GraphTypeExtensionHelper.GetActualComplexType<NonNullGraphType<InputCreateWishlistType>>(), SchemaConstants.CommandName)
                                                   .ResolveAsync(async context =>
                                                   {
-                                                      var commandType = GenericTypeHelper.GetActualType<CreateWishlistCommand>();
-                                                      var command = (CreateWishlistCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
+                                                      var command = GetCommand<CreateWishlistCommand>(context);
                                                       await AuthorizeByListIdAsync(context, command, command.Scope);
                                                       var cartAggregate = await context.GetMediator().Send(command);
                                                       context.SetExpandedObjectGraph(cartAggregate);
@@ -1375,8 +1374,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                                 .Argument(GraphTypeExtensionHelper.GetActualComplexType<NonNullGraphType<InputCloneWishlistType>>(), SchemaConstants.CommandName)
                                                 .ResolveAsync(async context =>
                                                 {
-                                                    var commandType = GenericTypeHelper.GetActualType<CloneWishlistCommand>();
-                                                    var command = (CloneWishlistCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
+                                                    var command = GetCommand<CloneWishlistCommand>(context);
 
                                                     await AuthorizeByListIdAsync(context, command, command.Scope);
                                                     var cartAggregate = await context.GetMediator().Send(command);
@@ -1392,8 +1390,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                                  .Argument(GraphTypeExtensionHelper.GetActualComplexType<NonNullGraphType<InputChangeWishlistType>>(), SchemaConstants.CommandName)
                                                  .ResolveAsync(async context =>
                                                  {
-                                                     var commandType = GenericTypeHelper.GetActualType<ChangeWishlistCommand>();
-                                                     var command = (ChangeWishlistCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
+                                                     var command = GetCommand<ChangeWishlistCommand>(context);
 
                                                      await AuthorizeByListIdAsync(context, command, command.Scope);
                                                      var cartAggregate = await context.GetMediator().Send(command);
@@ -1409,8 +1406,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                          .Argument(GraphTypeExtensionHelper.GetActualComplexType<NonNullGraphType<InputRemoveWishlistType>>(), SchemaConstants.CommandName)
                          .ResolveAsync(async context =>
                          {
-                             var commandType = GenericTypeHelper.GetActualType<RemoveWishlistCommand>();
-                             var command = (RemoveWishlistCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
+                             var command = GetCommand<RemoveWishlistCommand>(context);
 
                              // Owner only: a co-member of an organization list holds Write and could delete it,
                              // which VCST-6125 left as the last destructive act open to them.
@@ -1427,8 +1423,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                          .Argument(GraphTypeExtensionHelper.GetActualComplexType<NonNullGraphType<InputAddWishlistItemType>>(), SchemaConstants.CommandName)
                          .ResolveAsync(async context =>
                          {
-                             var commandType = GenericTypeHelper.GetActualType<AddWishlistItemCommand>();
-                             var command = (AddWishlistItemCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
+                             var command = GetCommand<AddWishlistItemCommand>(context);
 
                              // Before Send: the handler persists, so authorizing afterwards let any caller who
                              // knows the list id write to someone else's list and only then be told no (VCST-6116).
@@ -1448,8 +1443,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                          .Argument(GraphTypeExtensionHelper.GetActualComplexType<NonNullGraphType<InputUpdateWishlistItemsType>>(), SchemaConstants.CommandName)
                          .ResolveAsync(async context =>
                          {
-                             var commandType = GenericTypeHelper.GetActualType<UpdateWishlistItemsCommand>();
-                             var command = (UpdateWishlistItemsCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
+                             var command = GetCommand<UpdateWishlistItemsCommand>(context);
                              await context.EnsureRequestSizeAsync(command.Items, XCartSettings.MaxItemsPerRequest);
 
                              // Before Send: the handler persists, so authorizing afterwards let any caller who
@@ -1470,8 +1464,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                 .Argument(GraphTypeExtensionHelper.GetActualComplexType<NonNullGraphType<InputAddWishlistBulkItemType>>(), SchemaConstants.CommandName)
                 .ResolveAsync(async context =>
                 {
-                    var commandType = GenericTypeHelper.GetActualType<AddWishlistBulkItemCommand>();
-                    var command = (AddWishlistBulkItemCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
+                    var command = GetCommand<AddWishlistBulkItemCommand>(context);
                     // Each list is loaded, recalculated and saved: repeating an id must not repeat that work.
                     command.ListIds = GetDistinctListIds(command.ListIds);
                     await context.EnsureRequestSizeAsync(command.ListIds, XCartSettings.MaxListsPerRequest);
@@ -1493,7 +1486,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                                      .Argument(GraphTypeExtensionHelper.GetActualComplexType<NonNullGraphType<InputAddWishlistItemsType>>(), SchemaConstants.CommandName)
                                      .ResolveAsync(async context =>
                                      {
-                                         var command = context.GetArgument<AddWishlistItemsCommand>(SchemaConstants.CommandName);
+                                         var command = GetCommand<AddWishlistItemsCommand>(context);
                                          await context.EnsureRequestSizeAsync(command.ListItems, XCartSettings.MaxItemsPerRequest);
                                          await AuthorizeByListIdAsync(context, command);
                                          var cartAggregate = await context.GetMediator().Send(command);
@@ -1509,8 +1502,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                          .Argument(GraphTypeExtensionHelper.GetActualComplexType<NonNullGraphType<InputRemoveWishlistItemType>>(), SchemaConstants.CommandName)
                          .ResolveAsync(async context =>
                          {
-                             var commandType = GenericTypeHelper.GetActualType<RemoveWishlistItemCommand>();
-                             var command = (RemoveWishlistItemCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
+                             var command = GetCommand<RemoveWishlistItemCommand>(context);
                              await AuthorizeByListIdAsync(context, command);
                              var cartAggregate = await context.GetMediator().Send(command);
                              context.SetExpandedObjectGraph(cartAggregate);
@@ -1525,8 +1517,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                          .Argument(GraphTypeExtensionHelper.GetActualComplexType<NonNullGraphType<InputRemoveWishlistItemsType>>(), SchemaConstants.CommandName)
                          .ResolveAsync(async context =>
                          {
-                             var commandType = GenericTypeHelper.GetActualType<RemoveWishlistItemsCommand>();
-                             var command = (RemoveWishlistItemsCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
+                             var command = GetCommand<RemoveWishlistItemsCommand>(context);
                              await context.EnsureRequestSizeAsync(command.LineItemIds, XCartSettings.MaxItemsPerRequest);
                              await AuthorizeByListIdAsync(context, command);
                              var cartAggregate = await context.GetMediator().Send(command);
@@ -1542,8 +1533,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                      .Argument(GraphTypeExtensionHelper.GetActualComplexType<NonNullGraphType<InputMoveWishlistItemType>>(), SchemaConstants.CommandName)
                      .ResolveAsync(async context =>
                      {
-                         var commandType = GenericTypeHelper.GetActualType<MoveWishlistItemCommand>();
-                         var command = (MoveWishlistItemCommand)context.GetArgument(commandType, SchemaConstants.CommandName);
+                         var command = GetCommand<MoveWishlistItemCommand>(context);
                          await AuthorizeByListIdsAsync(context, command, [command.ListId, command.DestinationListId]);
                          var cartAggregate = await context.GetMediator().Send(command);
                          context.SetExpandedObjectGraph(cartAggregate);
@@ -1560,9 +1550,7 @@ namespace VirtoCommerce.XCart.Data.Schemas
                 .Argument(GraphTypeExtensionHelper.GetActualComplexType<NonNullGraphType<InputInitializeCartPaymentType>>(), SchemaConstants.CommandName)
                 .ResolveAsync(async context =>
                 {
-                    var type = GenericTypeHelper.GetActualType<InitializeCartPaymentCommand>();
-
-                    var command = (InitializeCartPaymentCommand)context.GetArgument(type, SchemaConstants.CommandName);
+                    var command = GetCommand<InitializeCartPaymentCommand>(context);
                     await CheckAuthAsyncByCartId(context, command.CartId);
 
                     var result = await context.GetMediator().Send(command);
@@ -1570,6 +1558,14 @@ namespace VirtoCommerce.XCart.Data.Schemas
 
                 })
                 .FieldType);
+        }
+
+        private static T GetCommand<T>(IResolveFieldContext context) where T : class
+        {
+            var type = GenericTypeHelper.GetActualType<T>();
+
+            return (T)context.GetArgument(type, SchemaConstants.CommandName)
+                ?? throw new ExecutionError($"The '{SchemaConstants.CommandName}' argument is required.") { Code = Constants.ValidationErrorCode };
         }
 
         private async Task<object> ResolveListConnectionAsync(IResolveConnectionContext<object> context)
