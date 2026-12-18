@@ -58,10 +58,14 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
         return ToPricesSum(tempCartAggregate);
     }
 
-    public async Task<ExpPricesSum> Handle(GetProductsPricesSumQuery request, CancellationToken cancellationToken)
+    public virtual async Task<ExpPricesSum> Handle(GetProductsPricesSumQuery request, CancellationToken cancellationToken)
     {
         var tempCartAggregate = await CreateNewCartAggregateAsync(request);
-        var items = await ExcludeConfigurableProductsAsync(tempCartAggregate, request.Items);
+        var mergedItems = request.Items
+            .GroupBy(x => x.ProductId)
+            .Select(x => new NewCartItem(x.Key, x.Sum(y => y.Quantity)))
+            .ToList();
+        var items = await ExcludeConfigurableProductsAsync(tempCartAggregate, mergedItems);
 
         await AddItemsAsync(tempCartAggregate, items);
         await tempCartAggregate.RecalculateAsync();
@@ -124,27 +128,30 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
 
     protected virtual ExpPricesSum ToPricesSum(CartAggregate cartAggregate)
     {
-        return new ExpPricesSum
-        {
-            Currency = cartAggregate.Currency,
-            Total = cartAggregate.Cart.Total,
-            DiscountTotal = cartAggregate.Cart.DiscountAmount,
-            Items = cartAggregate.LineItems
-                .Select(x => new ExpPricesSumItem
-                {
-                    ProductId = x.ProductId,
-                    Quantity = x.Quantity,
-                    ListPrice = x.ListPrice,
-                    SalePrice = x.SalePrice,
-                    PlacedPrice = x.PlacedPrice,
-                    ExtendedPrice = x.ExtendedPrice,
-                    ListTotal = x.ListTotal,
-                    ShowPlacedPrice = x.IsDiscountAmountRounded,
-                    Currency = cartAggregate.Currency,
-                })
-                .ToList(),
-            ValidationErrors = cartAggregate.OperationValidationErrors.OfType<CartValidationError>().ToList(),
-        };
+        var result = AbstractTypeFactory<ExpPricesSum>.TryCreateInstance();
+        result.Currency = cartAggregate.Currency;
+        result.Total = cartAggregate.Cart.Total;
+        result.DiscountTotal = cartAggregate.Cart.DiscountAmount;
+        result.Items = cartAggregate.LineItems
+            .Select(x =>
+            {
+                var item = AbstractTypeFactory<ExpPricesSumItem>.TryCreateInstance();
+                item.ProductId = x.ProductId;
+                item.Quantity = x.Quantity;
+                item.ListPrice = x.ListPrice;
+                item.SalePrice = x.SalePrice;
+                item.PlacedPrice = x.PlacedPrice;
+                item.ExtendedPrice = x.ExtendedPrice;
+                item.ListTotal = x.ListTotal;
+                item.ShowPlacedPrice = x.IsDiscountAmountRounded;
+                item.Currency = cartAggregate.Currency;
+
+                return item;
+            })
+            .ToList();
+        result.ValidationErrors = cartAggregate.OperationValidationErrors.OfType<CartValidationError>().ToList();
+
+        return result;
     }
 
     protected virtual Task<CartAggregate> CreateNewCartAggregateAsync(GetPricesSumQuery request)

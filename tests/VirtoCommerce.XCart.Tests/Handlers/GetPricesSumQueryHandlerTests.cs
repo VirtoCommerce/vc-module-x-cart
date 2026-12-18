@@ -130,6 +130,47 @@ namespace VirtoCommerce.XCart.Tests.Handlers
         }
 
         [Fact]
+        public async Task Handle_ProductsPricesSum_ConfigurableAndPlainProducts_PricesOnlyThePlainProduct()
+        {
+            // Arrange
+            var currency = GetCurrency();
+            SetupProducts(CreateProduct(currency));
+            SetupTempCart(currency);
+            _configSearchServiceMock
+                .Setup(x => x.SearchAsync(It.IsAny<ProductConfigurationSearchCriteria>(), It.IsAny<bool>()))
+                .ReturnsAsync(new ProductConfigurationSearchResult { Results = [new ProductConfiguration { ProductId = "configurable-product", IsActive = true }], TotalCount = 1 });
+
+            // Act
+            var result = await Handle(new NewCartItem("configurable-product", 1), new NewCartItem(ProductId, 10));
+
+            // Assert
+            result.Total.Should().Be(80m);
+            result.Items.Should().ContainSingle().Which.ProductId.Should().Be(ProductId);
+            var error = result.ValidationErrors.Should().ContainSingle().Subject;
+            error.ObjectId.Should().Be("configurable-product");
+            error.ErrorCode.Should().Be("CART_PRODUCT_CONFIGURATION_REQUIRED");
+        }
+
+        [Fact]
+        public async Task Handle_ProductsPricesSum_RepeatedProduct_ValidatesTheMergedQuantity()
+        {
+            // Arrange
+            var currency = GetCurrency();
+            SetupProducts(CreateProduct(currency, maxQuantity: 10));
+            SetupTempCart(currency);
+
+            // Act
+            var result = await Handle(new NewCartItem(ProductId, 6), new NewCartItem(ProductId, 6));
+
+            // Assert
+            result.Total.Should().Be(0m);
+            result.Items.Should().BeEmpty();
+            var error = result.ValidationErrors.Should().ContainSingle().Subject;
+            error.ObjectId.Should().Be(ProductId);
+            error.ErrorCode.Should().Be("PRODUCT_MAX_QTY");
+        }
+
+        [Fact]
         public async Task Handle_ProductsPricesSumWithoutItems_ReturnsZeroInTheRequestedCurrency()
         {
             // Arrange
@@ -226,9 +267,9 @@ namespace VirtoCommerce.XCart.Tests.Handlers
                 .ReturnsAsync(products.ToDictionary(x => CartAggregate.FormatGetCartProductKey(x.Id, CURRENCY_CODE)));
         }
 
-        private static CartProduct CreateProduct(Currency currency, bool isBuyable = true)
+        private static CartProduct CreateProduct(Currency currency, bool isBuyable = true, int? maxQuantity = null)
         {
-            var cartProduct = new CartProduct(new CatalogProduct { Id = ProductId, IsActive = true, IsBuyable = isBuyable, TrackInventory = false });
+            var cartProduct = new CartProduct(new CatalogProduct { Id = ProductId, IsActive = true, IsBuyable = isBuyable, TrackInventory = false, MaxQuantity = maxQuantity });
             cartProduct.ApplyPrices(
             [
                 new Price { ProductId = ProductId, PricelistId = "pricelist", List = 10m, MinQuantity = 1 },
