@@ -12,6 +12,7 @@ using VirtoCommerce.Xapi.Core.Extensions;
 using VirtoCommerce.XCart.Core.Models;
 using VirtoCommerce.XCart.Core.Queries;
 using VirtoCommerce.XCart.Core.Schemas;
+using VirtoCommerce.XCatalog.Core.Authorization;
 
 namespace VirtoCommerce.XCatalog.Data.Queries;
 
@@ -60,11 +61,13 @@ public class GetProductConfigurationQueryBuilder : QueryBuilder<GetProductConfig
 
         var currencies = await _currencyService.GetAllCurrenciesAsync();
         context.SetCurrencies(currencies, request.CultureName);
+
+        await Authorize(context, request.Store, new CanAccessStoreAuthorizationRequirement());
     }
 
     protected override Task<ProductConfigurationQueryResponse> GetResponseAsync(IResolveFieldContext<object> context, GetProductConfigurationQuery request)
     {
-        if (!string.IsNullOrEmpty(request.StoreId) && request.Store is null)
+        if (request.Store is null)
         {
             return Task.FromResult(AbstractTypeFactory<ProductConfigurationQueryResponse>.TryCreateInstance());
         }
