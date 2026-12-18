@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <module>
   <id>VirtoCommerce.XCart</id>
-  <version>3.1053.0</version>
+  <version>3.1054.0</version>
   <version-tag></version-tag>
   <platformVersion>3.1113.0</platformVersion>
   <dependencies>
@@ -13,7 +13,7 @@
     <dependency id="VirtoCommerce.Payment" version="3.1010.0" />
     <dependency id="VirtoCommerce.Pricing" version="3.1008.0" />
     <dependency id="VirtoCommerce.Shipping" version="3.1009.0" />
-    <dependency id="VirtoCommerce.Xapi" version="3.1037.0" />
+    <dependency id="VirtoCommerce.Xapi" version="3.1038.0" />
     <dependency id="VirtoCommerce.XCatalog" version="3.1025.0" />
   </dependencies>
 

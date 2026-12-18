@@ -1,0 +1,67 @@
+using System.Linq;
+using System.Security.Claims;
+using System.Threading.Tasks;
+using FluentAssertions;
+using GraphQL;
+using GraphQL.Types;
+using Microsoft.AspNetCore.Authorization;
+using Moq;
+using VirtoCommerce.CartModule.Core.Services;
+using VirtoCommerce.CustomerModule.Core.Services;
+using VirtoCommerce.Platform.Core.DistributedLock;
+using VirtoCommerce.Xapi.Core.Helpers;
+using VirtoCommerce.Xapi.Core.Infrastructure;
+using VirtoCommerce.Xapi.Core.Services;
+using VirtoCommerce.XCart.Core.Services;
+using VirtoCommerce.XCart.Data.Schemas;
+using Xunit;
+using static VirtoCommerce.XCart.Core.ModuleConstants;
+
+namespace VirtoCommerce.XCart.Tests.Schemas
+{
+    public class PurchaseSchemaNullCommandTests
+    {
+        public static TheoryData<string> CommandFieldNames()
+        {
+            return new TheoryData<string>(BuildSchema().Mutation.Fields
+                .Where(x => x.Arguments?.Find(SchemaConstants.CommandName) != null)
+                .Select(x => x.Name));
+        }
+
+        [Theory]
+        [MemberData(nameof(CommandFieldNames))]
+        public async Task Resolve_NullCommand_ThrowsValidationError(string fieldName)
+        {
+            // Strict mocks fail the test if anything runs before the guard
+            var schema = BuildSchema();
+            var field = schema.Mutation.Fields.Single(x => x.Name == fieldName);
+            var context = new ResolveFieldContext
+            {
+                FieldDefinition = field,
+                UserContext = new GraphQLUserContext(new ClaimsPrincipal(new ClaimsIdentity())),
+            };
+
+            var act = async () => await field.Resolver.ResolveAsync(context);
+
+            var error = await act.Should().ThrowAsync<ExecutionError>();
+            error.Which.Code.Should().Be(Constants.ValidationErrorCode);
+        }
+
+        private static Schema BuildSchema()
+        {
+            var purchaseSchema = new PurchaseSchema(
+                new Mock<IAuthorizationService>(MockBehavior.Strict).Object,
+                new Mock<IShoppingCartService>(MockBehavior.Strict).Object,
+                new Mock<IShoppingCartSearchService>(MockBehavior.Strict).Object,
+                new Mock<IDistributedLock>(MockBehavior.Strict).Object,
+                new Mock<IUserManagerCore>(MockBehavior.Strict).Object,
+                new Mock<IMemberResolver>(MockBehavior.Strict).Object,
+                new Mock<ICartSharingService>(MockBehavior.Strict).Object);
+
+            var schema = new Schema { Query = new ObjectGraphType(), Mutation = new ObjectGraphType() };
+            purchaseSchema.Build(schema);
+
+            return schema;
+        }
+    }
+}
