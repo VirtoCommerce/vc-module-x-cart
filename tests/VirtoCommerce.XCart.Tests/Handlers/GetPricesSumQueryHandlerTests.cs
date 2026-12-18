@@ -6,6 +6,9 @@ using FluentAssertions;
 using Moq;
 using VirtoCommerce.CartModule.Core.Model;
 using VirtoCommerce.CatalogModule.Core.Model;
+using VirtoCommerce.CatalogModule.Core.Model.Configuration;
+using VirtoCommerce.CatalogModule.Core.Model.Search;
+using VirtoCommerce.CatalogModule.Core.Search;
 using VirtoCommerce.CoreModule.Core.Currency;
 using VirtoCommerce.MarketingModule.Core.Model.Promotions;
 using VirtoCommerce.Platform.Core.Settings;
@@ -27,12 +30,17 @@ namespace VirtoCommerce.XCart.Tests.Handlers
         private const string ProductId = "prod-1";
 
         private readonly Mock<ICartAggregateRepository> _cartAggregateRepositoryMock = new();
+        private readonly Mock<IProductConfigurationSearchService> _configSearchServiceMock = new();
 
         public GetPricesSumQueryHandlerTests()
         {
             _mapperMock
                 .Setup(x => x.ToLineItem(It.IsAny<CartProduct>(), It.IsAny<CartMappingContext>()))
                 .Returns<CartProduct, CartMappingContext>((cartProduct, _) => new LineItem { ProductId = cartProduct.Id });
+
+            _configSearchServiceMock
+                .Setup(x => x.SearchAsync(It.IsAny<ProductConfigurationSearchCriteria>(), It.IsAny<bool>()))
+                .ReturnsAsync(new ProductConfigurationSearchResult());
         }
 
         [Fact]
@@ -100,6 +108,28 @@ namespace VirtoCommerce.XCart.Tests.Handlers
         }
 
         [Fact]
+        public async Task Handle_ProductsPricesSum_ConfigurableProducts_AreNotPricedAndReturnErrors()
+        {
+            // Arrange
+            var currency = GetCurrency();
+            SetupProducts(CreateProduct(currency));
+            SetupTempCart(currency);
+            _configSearchServiceMock
+                .Setup(x => x.SearchAsync(It.IsAny<ProductConfigurationSearchCriteria>(), It.IsAny<bool>()))
+                .ReturnsAsync(new ProductConfigurationSearchResult { Results = [new ProductConfiguration { ProductId = ProductId, IsActive = true }], TotalCount = 1 });
+
+            // Act
+            var result = await Handle(new NewCartItem(ProductId, 10));
+
+            // Assert
+            result.Total.Should().Be(0m);
+            result.Items.Should().BeEmpty();
+            var error = result.ValidationErrors.Should().ContainSingle().Subject;
+            error.ObjectId.Should().Be(ProductId);
+            error.ErrorCode.Should().Be("CART_PRODUCT_CONFIGURATION_REQUIRED");
+        }
+
+        [Fact]
         public async Task Handle_ProductsPricesSumWithoutItems_ReturnsZeroInTheRequestedCurrency()
         {
             // Arrange
@@ -137,7 +167,7 @@ namespace VirtoCommerce.XCart.Tests.Handlers
             var request = new GetPricesSumQuery { CartId = sourceCart.Id, StoreId = DEFAULT_STORE_ID, CurrencyCode = CURRENCY_CODE, LineItemIds = ["line-1"] };
 
             // Act
-            var result = await new GetPricesSumQueryHandler(_cartAggregateRepositoryMock.Object).Handle(request, CancellationToken.None);
+            var result = await CreateHandler().Handle(request, CancellationToken.None);
 
             // Assert
             result.Total.Should().Be(20m);
@@ -155,7 +185,12 @@ namespace VirtoCommerce.XCart.Tests.Handlers
                 Items = items,
             };
 
-            return new GetPricesSumQueryHandler(_cartAggregateRepositoryMock.Object).Handle(request, CancellationToken.None);
+            return CreateHandler().Handle(request, CancellationToken.None);
+        }
+
+        private GetPricesSumQueryHandler CreateHandler()
+        {
+            return new GetPricesSumQueryHandler(_cartAggregateRepositoryMock.Object, _configSearchServiceMock.Object);
         }
 
         private CartAggregate SetupTempCart(Currency currency)

@@ -1,8 +1,12 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using VirtoCommerce.CartModule.Core.Model;
+using VirtoCommerce.CatalogModule.Core.Model;
+using VirtoCommerce.CatalogModule.Core.Model.Search;
+using VirtoCommerce.CatalogModule.Core.Search;
 using VirtoCommerce.CoreModule.Core.Common;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Xapi.Core.Infrastructure;
@@ -10,16 +14,25 @@ using VirtoCommerce.XCart.Core;
 using VirtoCommerce.XCart.Core.Models;
 using VirtoCommerce.XCart.Core.Queries;
 using VirtoCommerce.XCart.Core.Services;
+using VirtoCommerce.XCart.Core.Validators;
 
 namespace VirtoCommerce.XCart.Data.Queries;
 
 public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPricesSum>, IQueryHandler<GetProductsPricesSumQuery, ExpPricesSum>
 {
     private readonly ICartAggregateRepository _cartAggregateRepository;
+    private readonly IProductConfigurationSearchService _productConfigurationSearchService;
 
-    public GetPricesSumQueryHandler(ICartAggregateRepository cartAggregateRepository)
+    public GetPricesSumQueryHandler(ICartAggregateRepository cartAggregateRepository, IProductConfigurationSearchService productConfigurationSearchService)
     {
         _cartAggregateRepository = cartAggregateRepository;
+        _productConfigurationSearchService = productConfigurationSearchService;
+    }
+
+    [Obsolete("Use the constructor with IProductConfigurationSearchService. Without it, productsPricesSum prices configurable products without their options.", DiagnosticId = "VC0015", UrlFormat = "https://docs.virtocommerce.org/products/products-virto3-versions")]
+    public GetPricesSumQueryHandler(ICartAggregateRepository cartAggregateRepository)
+        : this(cartAggregateRepository, productConfigurationSearchService: null)
+    {
     }
 
     public async Task<ExpPricesSum> Handle(GetPricesSumQuery request, CancellationToken cancellationToken)
@@ -48,8 +61,9 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
     public async Task<ExpPricesSum> Handle(GetProductsPricesSumQuery request, CancellationToken cancellationToken)
     {
         var tempCartAggregate = await CreateNewCartAggregateAsync(request);
+        var items = await ExcludeConfigurableProductsAsync(tempCartAggregate, request.Items);
 
-        await AddItemsAsync(tempCartAggregate, request.Items);
+        await AddItemsAsync(tempCartAggregate, items);
         await tempCartAggregate.RecalculateAsync();
 
         return ToPricesSum(tempCartAggregate);
@@ -63,6 +77,28 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
             .ToArray();
 
         return AddItemsAsync(tempCartAggregate, items);
+    }
+
+    protected virtual async Task<IList<NewCartItem>> ExcludeConfigurableProductsAsync(CartAggregate tempCartAggregate, IList<NewCartItem> items)
+    {
+        if (_productConfigurationSearchService == null || items.IsNullOrEmpty())
+        {
+            return items;
+        }
+
+        var criteria = AbstractTypeFactory<ProductConfigurationSearchCriteria>.TryCreateInstance();
+        criteria.ProductIds = items.Select(x => x.ProductId).Distinct().ToArray();
+        criteria.IsActive = true;
+
+        var configurations = await _productConfigurationSearchService.SearchAllNoCloneAsync(criteria);
+        var configurableProductIds = configurations.Select(x => x.ProductId).ToHashSet();
+
+        foreach (var productId in criteria.ProductIds.Where(configurableProductIds.Contains))
+        {
+            tempCartAggregate.OperationValidationErrors.Add(CartErrorDescriber.ProductConfigurationRequiredError(nameof(CatalogProduct), productId));
+        }
+
+        return items.Where(x => !configurableProductIds.Contains(x.ProductId)).ToList();
     }
 
     protected virtual async Task AddItemsAsync(CartAggregate tempCartAggregate, IList<NewCartItem> items)
