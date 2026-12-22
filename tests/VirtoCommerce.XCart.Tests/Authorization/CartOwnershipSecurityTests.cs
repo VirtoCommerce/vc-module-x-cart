@@ -14,6 +14,7 @@ using Moq;
 using VirtoCommerce.CartModule.Core.Model;
 using VirtoCommerce.CartModule.Core.Model.Search;
 using VirtoCommerce.CartModule.Core.Services;
+using VirtoCommerce.CatalogModule.Core.Search;
 using VirtoCommerce.CustomerModule.Core.Services;
 using VirtoCommerce.FileExperienceApi.Core.Services;
 using VirtoCommerce.Platform.Core.Caching;
@@ -189,7 +190,7 @@ namespace VirtoCommerce.XCart.Tests.Authorization
                 .Callback((ShoppingCart cart, string _) => priced = cart)
                 .ReturnsAsync(GetValidCartAggregate());
 
-            var handler = new GetPricesSumQueryHandler(repository.Object);
+            var handler = new GetPricesSumQueryHandler(repository.Object, Mock.Of<IProductConfigurationSearchService>());
             await handler.Handle(new GetPricesSumQuery { CartId = ownCart.Cart.Id, UserId = VictimId, LineItemIds = ["x"] }, CancellationToken.None);
 
             priced.CustomerId.Should().Be(CallerId);
