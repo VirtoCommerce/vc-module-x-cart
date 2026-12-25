@@ -132,6 +132,7 @@ public class GetPricesSumQueryHandler : IQueryHandler<GetPricesSumQuery, ExpPric
         result.Currency = cartAggregate.Currency;
         result.Total = cartAggregate.Cart.Total;
         result.DiscountTotal = cartAggregate.Cart.DiscountAmount;
+        result.ExtendedPriceTotal = cartAggregate.CartCurrencySelectedLineItems.Sum(x => x.ExtendedPrice);
         result.Items = cartAggregate.LineItems
             .Select(x =>
             {
