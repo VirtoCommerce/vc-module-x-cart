@@ -73,6 +73,25 @@ namespace VirtoCommerce.XCart.Tests.Handlers
         }
 
         [Fact]
+        public async Task Handle_ProductsPricesSum_TaxedProduct_ExtendedPriceTotalLeavesTheTaxOut()
+        {
+            // Arrange
+            var currency = GetCurrency();
+            SetupProducts(CreateProduct(currency));
+            SetupTempCart(currency);
+            _mapperMock
+                .Setup(x => x.ToLineItem(It.IsAny<CartProduct>(), It.IsAny<CartMappingContext>()))
+                .Returns<CartProduct, CartMappingContext>((cartProduct, _) => new LineItem { ProductId = cartProduct.Id, TaxPercentRate = 0.2m });
+
+            // Act
+            var result = await Handle(new NewCartItem(ProductId, 10));
+
+            // Assert
+            result.Total.Should().Be(96m);
+            result.ExtendedPriceTotal.Should().Be(80m);
+        }
+
+        [Fact]
         public async Task Handle_ProductsPricesSum_StoreUnselectsNewItems_StillTotalsAndEvaluatesPromotions()
         {
             // Arrange
@@ -212,6 +231,7 @@ namespace VirtoCommerce.XCart.Tests.Handlers
 
             // Assert
             result.Total.Should().Be(20m);
+            result.ExtendedPriceTotal.Should().Be(20m);
             result.Items.Should().ContainSingle().Which.ProductId.Should().Be(ProductId);
             result.ValidationErrors.Should().Contain(x => x.ObjectId == ProductId);
         }

@@ -15,6 +15,10 @@ namespace VirtoCommerce.XCart.Core.Schemas
             Field<NonNullGraphType<MoneyType>>("discountTotal")
                 .Description("Total discount amount")
                 .Resolve(context => context.Source.DiscountTotal.ToMoney(context.Source.Currency));
+
+            Field<NonNullGraphType<MoneyType>>("extendedPriceTotal")
+                .Description("Total extended price, without tax")
+                .Resolve(context => context.Source.ExtendedPriceTotal.ToMoney(context.Source.Currency));
         }
     }
 }
