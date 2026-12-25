@@ -123,6 +123,12 @@ namespace VirtoCommerce.XCart.Core.Validators
             return result;
         }
 
+        public static CartValidationError ProductConfigurationRequiredError(string type, string id)
+        {
+            var result = new CartValidationError(type, id, $"Product with ID {id} was not added to cart. The product needs its options selected.", "CART_PRODUCT_CONFIGURATION_REQUIRED");
+            return result;
+        }
+
         public static CartValidationError ProductNoPriceError(string type, string id)
         {
             var result = new CartValidationError(type, id, $"Product with ID {id} was not added to cart. Price is invalid.", "PRODUCT_PRICE_INVALID");

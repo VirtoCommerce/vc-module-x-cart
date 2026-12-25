@@ -145,6 +145,11 @@ namespace VirtoCommerce.XCart.Data.Commands
         private async Task<string> GetCatalogId(string storeId)
         {
             var store = await _storeService.GetByIdAsync(storeId, StoreResponseGroup.StoreInfo.ToString(), false);
+            if (store is null)
+            {
+                throw new OperationCanceledException($"Store with id {storeId} not found");
+            }
+
             return store.Catalog;
         }
 

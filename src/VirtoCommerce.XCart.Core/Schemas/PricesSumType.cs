@@ -4,7 +4,7 @@ using VirtoCommerce.Xapi.Core.Schemas;
 
 namespace VirtoCommerce.XCart.Core.Schemas
 {
-    public class PricesSumType : ObjectGraphType<ExpPricesSum>
+    public class PricesSumType : ExtendableGraphType<ExpPricesSum>
     {
         public PricesSumType()
         {
