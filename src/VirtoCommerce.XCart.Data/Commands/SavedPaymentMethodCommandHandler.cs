@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Specialized;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,6 +22,10 @@ public class SavedPaymentMethodCommandHandler(IStoredPaymentMethodManager stored
 {
     public const string AuthenticationRequiredCode = "AUTHENTICATION_REQUIRED";
     public const string SavedPaymentMethodErrorCode = "SAVED_PAYMENT_METHOD_ERROR";
+    /// <summary>The bank declined the card: the customer checks the details or uses another card.</summary>
+    public const string CardDeclinedCode = "SAVED_PAYMENT_METHOD_DECLINED";
+    /// <summary>The provider refused for now; the error's <c>retryAfterSeconds</c> says when trying again makes sense.</summary>
+    public const string RetryLaterCode = "SAVED_PAYMENT_METHOD_RETRY_LATER";
 
     public virtual async Task<StoredPaymentMethod> Handle(AddSavedPaymentMethodCommand request, CancellationToken cancellationToken)
     {
@@ -57,7 +62,28 @@ public class SavedPaymentMethodCommandHandler(IStoredPaymentMethodManager stored
             return result.StoredPaymentMethod;
         }
 
-        var code = result.Outcome == ChargeOutcome.RequiresAction ? AuthenticationRequiredCode : SavedPaymentMethodErrorCode;
-        throw new ExecutionError(result.ErrorMessage ?? "The card could not be saved.") { Code = code };
+        var error = new ExecutionError(result.ErrorMessage ?? "The card could not be saved.") { Code = GetErrorCode(result) };
+        if (result.RetryAfter > TimeSpan.Zero)
+        {
+            error.Data["retryAfterSeconds"] = (int)Math.Ceiling(result.RetryAfter.Value.TotalSeconds);
+        }
+
+        throw error;
+    }
+
+    /// <summary>A code per kind of failure, so the storefront can show its own translated text for it.</summary>
+    protected virtual string GetErrorCode(StoredPaymentMethodOperationResult result)
+    {
+        if (result.RetryAfter > TimeSpan.Zero)
+        {
+            return RetryLaterCode;
+        }
+
+        return result.Outcome switch
+        {
+            ChargeOutcome.RequiresAction => AuthenticationRequiredCode,
+            ChargeOutcome.HardDecline or ChargeOutcome.SoftDecline => CardDeclinedCode,
+            _ => SavedPaymentMethodErrorCode,
+        };
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -62,6 +63,31 @@ namespace VirtoCommerce.XCart.Tests.SavedPaymentMethods
             var error = (await act.Should().ThrowAsync<ExecutionError>()).Which;
             error.Code.Should().Be(SavedPaymentMethodCommandHandler.AuthenticationRequiredCode);
             error.Message.Should().Be("Confirm the card with your bank.");
+        }
+
+        [Fact]
+        public async Task Add_DeclinedByTheBank_IsReportedWithItsOwnCode()
+        {
+            _manager.Setup(x => x.AddAsync(It.IsAny<AddStoredPaymentMethodRequest>()))
+                .ReturnsAsync(new StoredPaymentMethodOperationResult { Outcome = ChargeOutcome.SoftDecline, ErrorMessage = "The card was declined." });
+
+            var act = () => new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
+
+            var error = (await act.Should().ThrowAsync<ExecutionError>()).Which;
+            error.Code.Should().Be(SavedPaymentMethodCommandHandler.CardDeclinedCode);
+        }
+
+        [Fact]
+        public async Task Add_RefusedForNow_SaysWhenToTryAgain()
+        {
+            _manager.Setup(x => x.AddAsync(It.IsAny<AddStoredPaymentMethodRequest>()))
+                .ReturnsAsync(new StoredPaymentMethodOperationResult { Outcome = ChargeOutcome.ProviderError, RetryAfter = TimeSpan.FromMinutes(2), ErrorMessage = "Wait two minutes." });
+
+            var act = () => new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
+
+            var error = (await act.Should().ThrowAsync<ExecutionError>()).Which;
+            error.Code.Should().Be(SavedPaymentMethodCommandHandler.RetryLaterCode);
+            error.Data["retryAfterSeconds"].Should().Be(120);
         }
 
         [Fact]
