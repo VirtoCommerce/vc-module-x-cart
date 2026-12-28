@@ -91,6 +91,19 @@ namespace VirtoCommerce.XCart.Tests.SavedPaymentMethods
         }
 
         [Fact]
+        public async Task Add_NoRoomForAnotherCard_IsReportedWithItsOwnCode()
+        {
+            _manager.Setup(x => x.AddAsync(It.IsAny<AddStoredPaymentMethodRequest>()))
+                .ReturnsAsync(new StoredPaymentMethodOperationResult { Outcome = ChargeOutcome.ProviderError, IsCardLimitReached = true, ErrorMessage = "Remove a card you no longer use." });
+
+            var act = () => new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
+
+            var error = (await act.Should().ThrowAsync<ExecutionError>()).Which;
+            error.Code.Should().Be(SavedPaymentMethodCommandHandler.CardLimitReachedCode);
+            error.Message.Should().Be("Remove a card you no longer use.");
+        }
+
+        [Fact]
         public async Task Remove_RefusedByTheManager_ShowsItsReason()
         {
             _manager.Setup(x => x.RemoveAsync("user-1", "card-1"))

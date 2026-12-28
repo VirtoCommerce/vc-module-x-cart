@@ -26,6 +26,8 @@ public class SavedPaymentMethodCommandHandler(IStoredPaymentMethodManager stored
     public const string CardDeclinedCode = "SAVED_PAYMENT_METHOD_DECLINED";
     /// <summary>The provider refused for now; the error's <c>retryAfterSeconds</c> says when trying again makes sense.</summary>
     public const string RetryLaterCode = "SAVED_PAYMENT_METHOD_RETRY_LATER";
+    /// <summary>The customer already has as many saved cards as the provider allows: removing one makes room.</summary>
+    public const string CardLimitReachedCode = "SAVED_PAYMENT_METHOD_LIMIT_REACHED";
 
     public virtual async Task<StoredPaymentMethod> Handle(AddSavedPaymentMethodCommand request, CancellationToken cancellationToken)
     {
@@ -74,6 +76,11 @@ public class SavedPaymentMethodCommandHandler(IStoredPaymentMethodManager stored
     /// <summary>A code per kind of failure, so the storefront can show its own translated text for it.</summary>
     protected virtual string GetErrorCode(StoredPaymentMethodOperationResult result)
     {
+        if (result.IsCardLimitReached)
+        {
+            return CardLimitReachedCode;
+        }
+
         if (result.RetryAfter > TimeSpan.Zero)
         {
             return RetryLaterCode;
