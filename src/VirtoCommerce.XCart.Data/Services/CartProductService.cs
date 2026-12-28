@@ -76,7 +76,7 @@ namespace VirtoCommerce.XCart.Data.Services
                 return [];
             }
 
-            var cartProducts = await GetCartProductsAsync(ids, aggregate.Store.Id, aggregate.Cart.Currency, aggregate.Cart.CustomerId, aggregate.Cart.OrganizationId, GetIncludeFields(aggregate.ProductsIncludeFields));
+            var cartProducts = await GetCartProductsAsync(ids, aggregate.Store.Id, aggregate.Cart.Currency, aggregate.Cart.CustomerId, GetOrganizationId(aggregate), GetIncludeFields(aggregate.ProductsIncludeFields));
 
             var productsToLoadDependencies = cartProducts.Where(x => x.LoadDependencies).ToList();
             if (productsToLoadDependencies.Count != 0)
@@ -97,7 +97,7 @@ namespace VirtoCommerce.XCart.Data.Services
 
             foreach (var (currencyCode, productIds) in productIdsByCurrency)
             {
-                var cartProducts = await GetCartProductsAsync(productIds, aggregate.Store.Id, currencyCode, aggregate.Cart.CustomerId, aggregate.Cart.OrganizationId, GetIncludeFields(aggregate.ProductsIncludeFields));
+                var cartProducts = await GetCartProductsAsync(productIds, aggregate.Store.Id, currencyCode, aggregate.Cart.CustomerId, GetOrganizationId(aggregate), GetIncludeFields(aggregate.ProductsIncludeFields));
 
                 var productsToLoadDependencies = cartProducts.Where(x => x.LoadDependencies).ToList();
                 if (productsToLoadDependencies.Count != 0)
@@ -143,6 +143,14 @@ namespace VirtoCommerce.XCart.Data.Services
             }
 
             return cartProducts;
+        }
+
+        /// <summary>
+        /// For cases where the buyer is not the organization the cart belongs to.
+        /// </summary>
+        protected virtual string GetOrganizationId(CartAggregate aggregate)
+        {
+            return aggregate.Cart.OrganizationId;
         }
 
         /// <summary>
