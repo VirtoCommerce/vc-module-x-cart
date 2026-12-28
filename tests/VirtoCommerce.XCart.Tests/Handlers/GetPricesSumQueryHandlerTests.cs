@@ -92,6 +92,32 @@ namespace VirtoCommerce.XCart.Tests.Handlers
         }
 
         [Fact]
+        public async Task Handle_ProductsPricesSum_DiscountedLineAndOrder_ExtendedPriceTotalSubtractsOnlyTheLineDiscount()
+        {
+            // Arrange
+            var currency = GetCurrency();
+            SetupProducts(CreateProduct(currency));
+            SetupTempCart(currency);
+            _marketingPromoEvaluatorMock
+                .Setup(x => x.EvaluatePromotionAsync(It.IsAny<PromotionEvaluationContext>()))
+                .ReturnsAsync(new PromotionResult
+                {
+                    Rewards =
+                    {
+                        new CatalogItemAmountReward { IsValid = true, ProductId = ProductId, AmountType = RewardAmountType.Absolute, Amount = 1m },
+                        new CartSubtotalReward { IsValid = true, AmountType = RewardAmountType.Absolute, Amount = 5m },
+                    },
+                });
+
+            // Act
+            var result = await Handle(new NewCartItem(ProductId, 10));
+
+            // Assert
+            result.ExtendedPriceTotal.Should().Be(70m);
+            result.Total.Should().Be(65m);
+        }
+
+        [Fact]
         public async Task Handle_ProductsPricesSum_StoreUnselectsNewItems_StillTotalsAndEvaluatesPromotions()
         {
             // Arrange
