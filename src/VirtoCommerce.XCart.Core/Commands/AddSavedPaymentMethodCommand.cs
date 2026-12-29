@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using MediatR;
-using VirtoCommerce.PaymentModule.Core.Model.StoredCredentials;
 using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.XCart.Core.Models;
 
 namespace VirtoCommerce.XCart.Core.Commands;
 
-public class AddSavedPaymentMethodCommand : IRequest<StoredPaymentMethod>, ISavedPaymentMethodRequest
+public class AddSavedPaymentMethodCommand : IRequest<AddSavedPaymentMethodResult>, ISavedPaymentMethodRequest
 {
     public string StoreId { get; set; }
     public string PaymentMethodCode { get; set; }

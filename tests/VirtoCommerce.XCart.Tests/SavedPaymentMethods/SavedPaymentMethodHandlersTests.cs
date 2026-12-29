@@ -46,7 +46,8 @@ namespace VirtoCommerce.XCart.Tests.SavedPaymentMethods
                 Parameters = [new KeyValue { Key = "dataValue", Value = "nonce" }, new KeyValue { Key = "billingZip", Value = "98004" }],
             }, CancellationToken.None);
 
-            result.Should().BeSameAs(card);
+            result.IsSuccess.Should().BeTrue();
+            result.SavedPaymentMethod.Should().BeSameAs(card);
             sent.CustomerId.Should().Be("user-1");
             sent.OrganizationId.Should().Be("organization-1");
             sent.StoreId.Should().Be("store-1");
@@ -62,23 +63,27 @@ namespace VirtoCommerce.XCart.Tests.SavedPaymentMethods
             _manager.Setup(x => x.AddAsync(It.IsAny<AddStoredPaymentMethodRequest>()))
                 .ReturnsAsync(new StoredPaymentMethodOperationResult { Outcome = ChargeOutcome.RequiresAction, ErrorMessage = "Confirm the card with your bank." });
 
-            var act = () => new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
+            var result = await new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
 
-            var error = (await act.Should().ThrowAsync<ExecutionError>()).Which;
-            error.Code.Should().Be(SavedPaymentMethodCommandHandler.AuthenticationRequiredCode);
-            error.Message.Should().Be("Confirm the card with your bank.");
+            result.IsSuccess.Should().BeFalse();
+            result.SavedPaymentMethod.Should().BeNull();
+            result.ErrorCode.Should().Be(SavedPaymentMethodCommandHandler.AuthenticationRequiredCode);
+            result.ErrorMessage.Should().Be("Confirm the card with your bank.");
         }
 
         [Fact]
         public async Task Add_DeclinedByTheBank_IsReportedWithItsOwnCode()
         {
             _manager.Setup(x => x.AddAsync(It.IsAny<AddStoredPaymentMethodRequest>()))
-                .ReturnsAsync(new StoredPaymentMethodOperationResult { Outcome = ChargeOutcome.SoftDecline, ErrorMessage = "The card was declined." });
+                .ReturnsAsync(new StoredPaymentMethodOperationResult { Outcome = ChargeOutcome.SoftDecline, ErrorMessage = "The card was declined.", RecoveryUrl = "https://provider.example" });
 
-            var act = () => new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
+            var result = await new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
 
-            var error = (await act.Should().ThrowAsync<ExecutionError>()).Which;
-            error.Code.Should().Be(SavedPaymentMethodCommandHandler.CardDeclinedCode);
+            result.IsSuccess.Should().BeFalse();
+            result.SavedPaymentMethod.Should().BeNull();
+            result.ErrorCode.Should().Be(SavedPaymentMethodCommandHandler.CardDeclinedCode);
+            result.RequiresAction.Should().BeFalse();
+            result.ActionRedirectUrl.Should().BeNull("only a confirmation has somewhere to go");
         }
 
         [Fact]
@@ -87,11 +92,13 @@ namespace VirtoCommerce.XCart.Tests.SavedPaymentMethods
             _manager.Setup(x => x.AddAsync(It.IsAny<AddStoredPaymentMethodRequest>()))
                 .ReturnsAsync(new StoredPaymentMethodOperationResult { Outcome = ChargeOutcome.ProviderError, RetryAfter = TimeSpan.FromMinutes(2), ErrorMessage = "Wait two minutes." });
 
-            var act = () => new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
+            var result = await new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
 
-            var error = (await act.Should().ThrowAsync<ExecutionError>()).Which;
-            error.Code.Should().Be(SavedPaymentMethodCommandHandler.RetryLaterCode);
-            error.Data["retryAfterSeconds"].Should().Be(120);
+            result.IsSuccess.Should().BeFalse();
+            result.SavedPaymentMethod.Should().BeNull();
+            result.ErrorCode.Should().Be(SavedPaymentMethodCommandHandler.RetryLaterCode);
+            result.RetryAfterSeconds.Should().Be(120);
+            result.RequiresAction.Should().BeFalse();
         }
 
         [Fact]
@@ -100,11 +107,12 @@ namespace VirtoCommerce.XCart.Tests.SavedPaymentMethods
             _manager.Setup(x => x.AddAsync(It.IsAny<AddStoredPaymentMethodRequest>()))
                 .ReturnsAsync(new StoredPaymentMethodOperationResult { Outcome = ChargeOutcome.ProviderError, IsCardLimitReached = true, ErrorMessage = "Remove a card you no longer use." });
 
-            var act = () => new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
+            var result = await new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
 
-            var error = (await act.Should().ThrowAsync<ExecutionError>()).Which;
-            error.Code.Should().Be(SavedPaymentMethodCommandHandler.CardLimitReachedCode);
-            error.Message.Should().Be("Remove a card you no longer use.");
+            result.IsSuccess.Should().BeFalse();
+            result.SavedPaymentMethod.Should().BeNull();
+            result.ErrorCode.Should().Be(SavedPaymentMethodCommandHandler.CardLimitReachedCode);
+            result.ErrorMessage.Should().Be("Remove a card you no longer use.");
         }
 
         [Fact]
@@ -119,12 +127,14 @@ namespace VirtoCommerce.XCart.Tests.SavedPaymentMethods
                     PublicParameters = new Dictionary<string, string> { ["clientSecret"] = "secret-1" },
                 });
 
-            var act = () => new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
+            var result = await new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
 
-            var error = (await act.Should().ThrowAsync<ExecutionError>()).Which;
-            error.Code.Should().Be(SavedPaymentMethodCommandHandler.AuthenticationRequiredCode);
-            error.Data["recoveryUrl"].Should().Be("https://provider.example/3ds");
-            ((Dictionary<string, string>)error.Data["publicParameters"]!)["clientSecret"].Should().Be("secret-1");
+            result.IsSuccess.Should().BeFalse();
+            result.SavedPaymentMethod.Should().BeNull();
+            result.ErrorCode.Should().Be(SavedPaymentMethodCommandHandler.AuthenticationRequiredCode);
+            result.RequiresAction.Should().BeTrue();
+            result.ActionRedirectUrl.Should().Be("https://provider.example/3ds");
+            result.PublicParameters["clientSecret"].Should().Be("secret-1");
         }
 
         [Fact]
