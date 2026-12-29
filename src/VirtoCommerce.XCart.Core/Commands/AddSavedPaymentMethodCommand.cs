@@ -12,4 +12,5 @@ public class AddSavedPaymentMethodCommand : IRequest<StoredPaymentMethod>, ISave
     public IList<KeyValue> Parameters { get; set; }
     public bool? SetDefault { get; set; }
     public string UserId { get; set; }
+    public string OrganizationId { get; set; }
 }

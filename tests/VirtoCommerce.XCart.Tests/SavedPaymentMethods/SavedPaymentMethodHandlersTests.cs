@@ -41,12 +41,14 @@ namespace VirtoCommerce.XCart.Tests.SavedPaymentMethods
                 StoreId = "store-1",
                 PaymentMethodCode = "AuthorizeNetPaymentMethod",
                 UserId = "user-1",
+                OrganizationId = "organization-1",
                 SetDefault = true,
                 Parameters = [new KeyValue { Key = "dataValue", Value = "nonce" }, new KeyValue { Key = "billingZip", Value = "98004" }],
             }, CancellationToken.None);
 
             result.Should().BeSameAs(card);
             sent.CustomerId.Should().Be("user-1");
+            sent.OrganizationId.Should().Be("organization-1");
             sent.StoreId.Should().Be("store-1");
             sent.PaymentMethodCode.Should().Be("AuthorizeNetPaymentMethod");
             sent.SetDefault.Should().BeTrue();
@@ -190,6 +192,30 @@ namespace VirtoCommerce.XCart.Tests.SavedPaymentMethods
             request.CultureName.Should().Be("en-US");
             request.StoredCredentialCustomerId.Should().Be("user-1", "a provider may tie the card to its own customer record");
             request.Order.Should().BeNull();
+        }
+
+        [Theory]
+        [InlineData("fr-FR", "fr-FR", "Carte bancaire")]
+        [InlineData("de-DE", "de-DE", "CardMethod")] // no German name
+        [InlineData(null, "en-US", "Bank card")] // the store's default language
+        public async Task CardPaymentMethods_UseTheRequestedLanguage(string cultureName, string expectedCulture, string expectedName)
+        {
+            var localizedName = new LocalizedString();
+            localizedName.SetValue("en-US", "Bank card");
+            localizedName.SetValue("fr-FR", "Carte bancaire");
+            var cardMethod = new FormPaymentMethod("CardMethod", []) { LocalizedName = localizedName };
+            var paymentMethodsSearch = new Mock<IPaymentMethodsSearchService>();
+            paymentMethodsSearch.Setup(x => x.SearchAsync(It.IsAny<PaymentMethodsSearchCriteria>(), It.IsAny<bool>()))
+                .ReturnsAsync(new PaymentMethodsSearchResult { Results = [cardMethod] });
+            var storeService = new Mock<IStoreService>();
+            storeService.Setup(x => x.GetAsync(It.IsAny<IList<string>>(), It.IsAny<string>(), It.IsAny<bool>()))
+                .ReturnsAsync([new Store { Id = "store-1", DefaultLanguage = "en-US" }]);
+
+            var result = await new GetCardPaymentMethodsQueryHandler(paymentMethodsSearch.Object, storeService.Object, NullLogger<GetCardPaymentMethodsQueryHandler>.Instance)
+                .Handle(new GetCardPaymentMethodsQuery { StoreId = "store-1", UserId = "user-1", CultureName = cultureName }, CancellationToken.None);
+
+            result.Should().ContainSingle().Which.Name.Should().Be(expectedName);
+            cardMethod.Requests.Should().ContainSingle().Which.CultureName.Should().Be(expectedCulture);
         }
 
         private sealed class PlainPaymentMethod(string code) : PaymentMethod(code)

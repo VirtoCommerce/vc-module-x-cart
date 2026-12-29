@@ -40,6 +40,7 @@ public class SavedPaymentMethodCommandHandler(IStoredPaymentMethodManager stored
         var addRequest = AbstractTypeFactory<AddStoredPaymentMethodRequest>.TryCreateInstance();
         addRequest.StoreId = request.StoreId;
         addRequest.CustomerId = request.UserId;
+        addRequest.OrganizationId = request.OrganizationId;
         addRequest.PaymentMethodCode = request.PaymentMethodCode;
         addRequest.Parameters = parameters;
         addRequest.SetDefault = request.SetDefault == true;

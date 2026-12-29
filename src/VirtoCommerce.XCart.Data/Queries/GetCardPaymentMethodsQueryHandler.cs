@@ -70,7 +70,7 @@ public class GetCardPaymentMethodsQueryHandler(
 
             var result = AbstractTypeFactory<CardPaymentMethod>.TryCreateInstance();
             result.PaymentMethodCode = paymentMethod.Code;
-            result.Name = paymentMethod.Name;
+            result.Name = GetName(paymentMethod, GetCultureName(request, store));
             result.LogoUrl = paymentMethod.LogoUrl;
             result.PublicParameters = initialization?.PublicParameters ?? new Dictionary<string, string>();
             return result;
@@ -92,9 +92,20 @@ public class GetCardPaymentMethodsQueryHandler(
         {
             StoreId = request.StoreId,
             Store = store,
-            CultureName = store?.DefaultLanguage,
+            CultureName = GetCultureName(request, store),
             StoredCredentialCustomerId = request.UserId,
             StoreForFutureUse = true,
         };
+    }
+
+    private static string GetCultureName(GetCardPaymentMethodsQuery request, Store store)
+    {
+        return string.IsNullOrEmpty(request.CultureName) ? store?.DefaultLanguage : request.CultureName;
+    }
+
+    private static string GetName(PaymentMethod paymentMethod, string cultureName)
+    {
+        var localizedName = string.IsNullOrEmpty(cultureName) ? null : paymentMethod.LocalizedName?.GetValue(cultureName);
+        return string.IsNullOrEmpty(localizedName) ? paymentMethod.Name : localizedName;
     }
 }
