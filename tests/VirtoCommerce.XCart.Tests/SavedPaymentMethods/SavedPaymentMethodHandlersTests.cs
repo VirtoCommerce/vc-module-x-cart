@@ -13,6 +13,8 @@ using VirtoCommerce.PaymentModule.Core.Model.StoredCredentials;
 using VirtoCommerce.PaymentModule.Core.Services;
 using VirtoCommerce.PaymentModule.Model.Requests;
 using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.StoreModule.Core.Model;
+using VirtoCommerce.StoreModule.Core.Services;
 using VirtoCommerce.XCart.Core.Commands;
 using VirtoCommerce.XCart.Core.Queries;
 using VirtoCommerce.XCart.Data.Commands;
@@ -104,6 +106,26 @@ namespace VirtoCommerce.XCart.Tests.SavedPaymentMethods
         }
 
         [Fact]
+        public async Task Add_BankMustConfirmTheCard_SaysWhereToConfirmIt()
+        {
+            _manager.Setup(x => x.AddAsync(It.IsAny<AddStoredPaymentMethodRequest>()))
+                .ReturnsAsync(new StoredPaymentMethodOperationResult
+                {
+                    Outcome = ChargeOutcome.RequiresAction,
+                    ErrorMessage = "Confirm the card with your bank.",
+                    RecoveryUrl = "https://provider.example/3ds",
+                    PublicParameters = new Dictionary<string, string> { ["clientSecret"] = "secret-1" },
+                });
+
+            var act = () => new SavedPaymentMethodCommandHandler(_manager.Object).Handle(new AddSavedPaymentMethodCommand { UserId = "user-1" }, CancellationToken.None);
+
+            var error = (await act.Should().ThrowAsync<ExecutionError>()).Which;
+            error.Code.Should().Be(SavedPaymentMethodCommandHandler.AuthenticationRequiredCode);
+            error.Data["recoveryUrl"].Should().Be("https://provider.example/3ds");
+            ((Dictionary<string, string>)error.Data["publicParameters"]!)["clientSecret"].Should().Be("secret-1");
+        }
+
+        [Fact]
         public async Task Remove_RefusedByTheManager_ShowsItsReason()
         {
             _manager.Setup(x => x.RemoveAsync("user-1", "card-1"))
@@ -153,12 +175,21 @@ namespace VirtoCommerce.XCart.Tests.SavedPaymentMethods
             paymentMethodsSearch.Setup(x => x.SearchAsync(It.IsAny<PaymentMethodsSearchCriteria>(), It.IsAny<bool>()))
                 .ReturnsAsync(new PaymentMethodsSearchResult { Results = [new PlainPaymentMethod("Invoice"), cardMethod, failingMethod] });
 
-            var result = await new GetCardPaymentMethodsQueryHandler(paymentMethodsSearch.Object, NullLogger<GetCardPaymentMethodsQueryHandler>.Instance)
+            var store = new Store { Id = "store-1", Url = "https://shop.example", DefaultLanguage = "en-US" };
+            var storeService = new Mock<IStoreService>();
+            storeService.Setup(x => x.GetAsync(It.IsAny<IList<string>>(), It.IsAny<string>(), It.IsAny<bool>())).ReturnsAsync([store]);
+
+            var result = await new GetCardPaymentMethodsQueryHandler(paymentMethodsSearch.Object, storeService.Object, NullLogger<GetCardPaymentMethodsQueryHandler>.Instance)
                 .Handle(new GetCardPaymentMethodsQuery { StoreId = "store-1", UserId = "user-1" }, CancellationToken.None);
 
             result.Select(x => x.PaymentMethodCode).Should().Equal("CardMethod");
             result[0].PublicParameters["clientKey"].Should().Be("public-key");
-            cardMethod.Requests.Should().ContainSingle().Which.StoreForFutureUse.Should().BeTrue();
+            var request = cardMethod.Requests.Should().ContainSingle().Subject;
+            request.StoreForFutureUse.Should().BeTrue();
+            request.Store.Should().BeSameAs(store, "a provider's card form may need the store's URL or settings");
+            request.CultureName.Should().Be("en-US");
+            request.StoredCredentialCustomerId.Should().Be("user-1", "a provider may tie the card to its own customer record");
+            request.Order.Should().BeNull();
         }
 
         private sealed class PlainPaymentMethod(string code) : PaymentMethod(code)

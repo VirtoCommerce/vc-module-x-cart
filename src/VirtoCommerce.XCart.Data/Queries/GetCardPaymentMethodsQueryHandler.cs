@@ -9,6 +9,8 @@ using VirtoCommerce.PaymentModule.Core.Model.Search;
 using VirtoCommerce.PaymentModule.Core.Services;
 using VirtoCommerce.PaymentModule.Model.Requests;
 using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.StoreModule.Core.Model;
+using VirtoCommerce.StoreModule.Core.Services;
 using VirtoCommerce.Xapi.Core.Infrastructure;
 using VirtoCommerce.XCart.Core.Models;
 using VirtoCommerce.XCart.Core.Queries;
@@ -18,8 +20,12 @@ namespace VirtoCommerce.XCart.Data.Queries;
 /// <summary>
 /// The store's active payment methods that can save cards, each initialized for a card saved without an order
 /// (<see cref="ProcessPaymentRequest.StoreForFutureUse"/>), so the storefront can load the provider's card form.
+/// The request carries the store and the signed-in user, as a payment's would, but no order or payment.
 /// </summary>
-public class GetCardPaymentMethodsQueryHandler(IPaymentMethodsSearchService paymentMethodsSearchService, ILogger<GetCardPaymentMethodsQueryHandler> logger)
+public class GetCardPaymentMethodsQueryHandler(
+    IPaymentMethodsSearchService paymentMethodsSearchService,
+    IStoreService storeService,
+    ILogger<GetCardPaymentMethodsQueryHandler> logger)
     : IQueryHandler<GetCardPaymentMethodsQuery, IList<CardPaymentMethod>>
 {
     private const int MaxPaymentMethods = 50;
@@ -36,10 +42,12 @@ public class GetCardPaymentMethodsQueryHandler(IPaymentMethodsSearchService paym
             .OrderBy(x => x.Priority)
             .ToList();
 
+        var store = paymentMethods.Count > 0 ? await storeService.GetByIdAsync(request.StoreId) : null;
+
         var result = new List<CardPaymentMethod>();
         foreach (var paymentMethod in paymentMethods)
         {
-            var cardPaymentMethod = await InitializeAsync(paymentMethod, request, cancellationToken);
+            var cardPaymentMethod = await InitializeAsync(paymentMethod, request, store, cancellationToken);
             if (cardPaymentMethod != null)
             {
                 result.Add(cardPaymentMethod);
@@ -49,15 +57,11 @@ public class GetCardPaymentMethodsQueryHandler(IPaymentMethodsSearchService paym
         return result;
     }
 
-    protected virtual async Task<CardPaymentMethod> InitializeAsync(PaymentMethod paymentMethod, GetCardPaymentMethodsQuery request, CancellationToken cancellationToken)
+    protected virtual async Task<CardPaymentMethod> InitializeAsync(PaymentMethod paymentMethod, GetCardPaymentMethodsQuery request, Store store, CancellationToken cancellationToken)
     {
         try
         {
-            var initialization = await paymentMethod.ProcessPaymentAsync(new ProcessPaymentRequest
-            {
-                StoreId = request.StoreId,
-                StoreForFutureUse = true,
-            }, cancellationToken);
+            var initialization = await paymentMethod.ProcessPaymentAsync(CreateCardFormRequest(request, store), cancellationToken);
 
             if (initialization?.IsSuccess == false)
             {
@@ -76,5 +80,21 @@ public class GetCardPaymentMethodsQueryHandler(IPaymentMethodsSearchService paym
             logger.LogWarning(ex, "Payment method {PaymentMethodCode} can't prepare a card form without an order", paymentMethod.Code);
             return null;
         }
+    }
+
+    /// <summary>
+    /// The request a payment method gets to prepare its card form: the store (for its URL, languages and settings) and the
+    /// customer the card is for (<see cref="ProcessPaymentRequest.StoredCredentialCustomerId"/>), with no order.
+    /// </summary>
+    protected virtual ProcessPaymentRequest CreateCardFormRequest(GetCardPaymentMethodsQuery request, Store store)
+    {
+        return new ProcessPaymentRequest
+        {
+            StoreId = request.StoreId,
+            Store = store,
+            CultureName = store?.DefaultLanguage,
+            StoredCredentialCustomerId = request.UserId,
+            StoreForFutureUse = true,
+        };
     }
 }

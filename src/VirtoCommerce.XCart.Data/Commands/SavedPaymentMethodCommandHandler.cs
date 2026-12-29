@@ -70,6 +70,20 @@ public class SavedPaymentMethodCommandHandler(IStoredPaymentMethodManager stored
             error.Data["retryAfterSeconds"] = (int)Math.Ceiling(result.RetryAfter.Value.TotalSeconds);
         }
 
+        // The bank must confirm the card first: where the customer confirms it, or what the provider's in-page step needs.
+        if (result.Outcome == ChargeOutcome.RequiresAction)
+        {
+            if (!string.IsNullOrEmpty(result.RecoveryUrl))
+            {
+                error.Data["recoveryUrl"] = result.RecoveryUrl;
+            }
+
+            if (result.PublicParameters?.Count > 0)
+            {
+                error.Data["publicParameters"] = result.PublicParameters;
+            }
+        }
+
         throw error;
     }
 
