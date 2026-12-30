@@ -176,6 +176,23 @@ public class SavedPaymentMethodHandlersTests
         criteria.CustomerId.Should().Be("user-1");
         criteria.StoreId.Should().Be("store-1");
         criteria.Statuses.Should().NotContain(StoredPaymentMethodStatus.Revoked);
+        criteria.OrganizationIdIsEmpty.Should().BeTrue("a user without a current organization sees only their own cards");
+    }
+
+    [Fact]
+    public async Task SavedPaymentMethods_InAnOrganization_AreTheCardsOfThatOrganization()
+    {
+        StoredPaymentMethodSearchCriteria criteria = null;
+        var searchService = new Mock<IStoredPaymentMethodSearchService>();
+        searchService.Setup(x => x.SearchAsync(It.IsAny<StoredPaymentMethodSearchCriteria>(), It.IsAny<bool>()))
+            .Callback<StoredPaymentMethodSearchCriteria, bool>((x, _) => criteria = x)
+            .ReturnsAsync(new StoredPaymentMethodSearchResult { Results = [] });
+
+        await new GetSavedPaymentMethodsQueryHandler(searchService.Object).Handle(new GetSavedPaymentMethodsQuery { StoreId = "store-1", UserId = "user-1", OrganizationId = "organization-1" }, CancellationToken.None);
+
+        criteria.CustomerId.Should().Be("user-1");
+        criteria.OrganizationId.Should().Be("organization-1");
+        criteria.OrganizationIdIsEmpty.Should().BeFalse();
     }
 
     [Fact]

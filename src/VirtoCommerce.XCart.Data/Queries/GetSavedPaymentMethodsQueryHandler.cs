@@ -9,7 +9,10 @@ using VirtoCommerce.XCart.Core.Queries;
 
 namespace VirtoCommerce.XCart.Data.Queries;
 
-/// <summary>The signed-in customer's cards in the store, including ones that need updating or expired; revoked cards are left out.</summary>
+/// <summary>
+/// The signed-in customer's cards in the store for their current organization, or their own cards outside any organization
+/// when they have none; including ones that need updating or expired. Revoked cards are left out.
+/// </summary>
 public class GetSavedPaymentMethodsQueryHandler(IStoredPaymentMethodSearchService storedPaymentMethodSearchService)
     : IQueryHandler<GetSavedPaymentMethodsQuery, IList<StoredPaymentMethod>>
 {
@@ -20,6 +23,8 @@ public class GetSavedPaymentMethodsQueryHandler(IStoredPaymentMethodSearchServic
         var criteria = AbstractTypeFactory<StoredPaymentMethodSearchCriteria>.TryCreateInstance();
         criteria.StoreId = request.StoreId;
         criteria.CustomerId = request.UserId;
+        criteria.OrganizationId = request.OrganizationId;
+        criteria.OrganizationIdIsEmpty = string.IsNullOrEmpty(request.OrganizationId);
         criteria.Statuses = [StoredPaymentMethodStatus.Active, StoredPaymentMethodStatus.NeedsUpdate, StoredPaymentMethodStatus.Expired];
         criteria.Take = MaxCards;
 

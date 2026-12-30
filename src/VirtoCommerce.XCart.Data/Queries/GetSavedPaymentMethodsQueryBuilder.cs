@@ -25,6 +25,7 @@ public class GetSavedPaymentMethodsQueryBuilder(IAuthorizationService authorizat
         }
 
         request.UserId = context.GetCurrentUserId();
+        request.OrganizationId = context.GetCurrentOrganizationId();
         await base.BeforeMediatorSend(context, request);
     }
 }

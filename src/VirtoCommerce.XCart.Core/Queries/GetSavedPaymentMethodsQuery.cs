@@ -13,6 +13,9 @@ public class GetSavedPaymentMethodsQuery : Query<IList<StoredPaymentMethod>>, IS
     public string StoreId { get; set; }
     public string UserId { get; set; }
 
+    /// <summary>The signed-in user's current organization, from their token; never a query argument.</summary>
+    public string OrganizationId { get; set; }
+
     public override IEnumerable<QueryArgument> GetArguments()
     {
         yield return Argument<NonNullGraphType<StringGraphType>>(nameof(StoreId));
